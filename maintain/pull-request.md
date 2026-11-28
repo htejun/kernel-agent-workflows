@@ -19,6 +19,8 @@
   published tag can never be moved or deleted.
 - [GATE] Before sending a pull request: the tag is pushed,
   `git request-pull` exits 0, and the mail body is its output verbatim,
+  except for a diffstat replaced as
+  [a branch with more history](#a-branch-with-more-history) describes,
   because mainline pulls exactly what the public tag holds, and a failing
   request-pull means the tag there doesn't match.
 
@@ -38,7 +40,10 @@
 ### Before sending a pull request
 - [ ] `git request-pull` exits 0 for the pushed tag.
 - [ ] The mail body is its standard output, verbatim, and the diffstat and
-      shortlog in it match the test-merge cross-check.
+      shortlog in it match the test-merge cross-check. A diffstat that
+      doesn't match is replaced
+      ([a branch with more history](#a-branch-with-more-history)), and
+      every embedded part was diffed against its source.
 - [ ] The recipients include the mainline maintainer,
       linux-kernel@vger.kernel.org, the subsystem lists and the MAINTAINERS
       entries for the tree, as $TREES lists them.
@@ -60,21 +65,27 @@
    `git log --oneline --merges <branch> ^master` and identify the external
    branch each one merged. Ask the user whether to include each in the
    base and where to fetch it from.
-6. With dependencies, build the base: `git checkout -b pr-base-for-X.Y
-   master`, then `git fetch <remote> <branch> && git merge FETCH_HEAD` for
-   each dependency.
+6. With dependencies, build the base, which holds everything mainline will
+   have before this pull and nothing the pull adds: `git checkout -b
+   pr-base-for-X.Y master`, then a merge of each dependency. A dependency
+   goes in as the tag its own pull request asks mainline to pull, found in
+   that posted request, not as the commit this branch happened to merge. A
+   merged branch that master already contains, such as an old devel tip
+   under a back-merged fixes branch, adds nothing, so with back-merges
+   alone the base is master.
 7. Check that `git rev-list <branch> ^pr-base-for-X.Y --no-merges` lists
    exactly the expected patches.
 
 ### Test merge and build
 Mainline pulls dependency trees separately, so the pull request covers only
 what this tree adds on top of them.
-1. For each dependency merge, take the merged commit, the merge's second
-   parent.
-2. `git checkout -b test-merge-<branch> master`, then `git merge <dep-sha>`
-   for each dependency, then `git merge <branch>`. Any conflict stops the
-   work: present it and wait
-   ([core/git-safety](../core/git-safety.md#when-a-conflict-appears)).
+1. Start from the base of [finding the base](#finding-the-base):
+   pr-base-for-X.Y with dependencies, master without.
+2. `git checkout -b test-merge-<branch> <base>`, then `git merge <branch>`.
+   Any conflict stops the work: present it and wait
+   ([core/git-safety](../core/git-safety.md#when-a-conflict-appears)). The
+   cross-side check covers the commits of a dependency's tag beyond what
+   the branch merged.
 3. A conflict between a dependency and master belongs to the dependency
    tree's pull request and stays out of this mail. A conflict from merging
    the pull request branch goes in the mail with how to resolve it, in the
@@ -85,12 +96,27 @@ what this tree adds on top of them.
    ([review/kernel-build](../review/kernel-build.md#procedure)). The test
    merge and its build are part of preparing the pull request
    ([core/safe-operations](../core/safe-operations.md#publication-trees)).
-5. Generate the cross-check: `git diff --stat <base>..test-merge-<branch>`,
-   where the base is the point after the dependency merges, never bare
-   master, and `git rev-list <branch> --not master <dep-sha-1>
-   <dep-sha-2>`, which leaves out the dependencies' commits. The diffstat
-   and shortlog that request-pull puts in the mail must match them, so
-   changes from dependency trees never appear in the pull request.
+5. Generate the cross-check: `git diff -M --stat --summary <base>
+   test-merge-<branch>` and `git rev-list <branch> ^<base>`, which leaves
+   out the dependencies' commits and keeps this branch's back-merge and
+   dependency merge commits. The diffstat and shortlog that request-pull
+   puts in the mail must match them, so changes from dependency trees never
+   appear in the pull request.
+
+### A branch with more history
+When the branch's history holds more than master plus its own commits,
+such as a fixes branch back-merged after it forked from the old devel tip,
+or a merged dependency, request-pull can pick a merge base that makes its
+diffstat span a whole earlier merge window: thousands of files for a pull
+that changes dozens.
+1. Run `git request-pull <base> <public URL> <tag>` with the base of
+   [finding the base](#finding-the-base). Its shortlog must equal the
+   cross-check's commit list.
+2. When its diffstat doesn't match the cross-check, replace that diffstat
+   with the cross-check's. The header, the tag description and the
+   shortlog stay request-pull's output verbatim.
+3. Diff each embedded part of the mail against its source before the
+   audit.
 
 ### Writing the tag description
 1. Read every commit body, not only the subjects.
@@ -103,9 +129,13 @@ what this tree adds on top of them.
 Signing and pushing the tag are preparation, done before asking for the
 send word ([core/publishing](../core/publishing.md#always-on-rules)), because
 the mail body is request-pull output for the pushed tag.
-1. The user signs the tag, since signing needs the user's key:
-   `GPG_TTY=$(tty) git tag -s <tag> <branch> -F <description file>`.
-2. Push the tag: `git push <remote> <tag>`.
+1. The user signs the tag, since signing needs the user's key. Give the
+   command with the tree in it, because a bare `git tag` signs in whatever
+   tree the user's shell is in:
+   `GPG_TTY=$(tty) git -C <tree> tag -s <tag> <branch> -F <description
+   file>`.
+2. Check in the tree's own clone that the tag exists and points at the
+   branch, then push it: `git push <remote> <tag>`.
 3. Run `git request-pull master <public URL> <tag>`, or with
    `pr-base-for-X.Y` in place of master when the base has dependencies. It
    exits non-zero until the tag reaches the public servers. Run it again
@@ -124,10 +154,15 @@ the mail body is request-pull output for the pushed tag.
    enabled.
 
 ### Several trees at once
-1. Update mainline once, then fetch its master into each tree.
-2. Run each tree's steps in that tree's own shell calls
+1. Update mainline once, then fetch its master into each tree. The test
+   merges and builds of all trees can run up front.
+2. From the tag description on, take one tree at a time, end to end, in
+   the order the user names: show only that tree's description, signing
+   command and decisions, and bring up the next tree after this one is
+   sent.
+3. Run each tree's steps in that tree's own shell calls
    ([core/safe-operations](../core/safe-operations.md#before-a-shell-command-that-targets-a-repository)).
-3. A second-factor token may cover several tag pushes
+4. A second-factor token may cover several tag pushes
    ([core/publishing](../core/publishing.md#second-factor-tokens)). The
    overlay says how the user's server behaves.
 
@@ -151,16 +186,29 @@ The mainline maintainer reads hundreds of pull requests and doesn't know a
 subsystem's function names, types or jargon. Describe themes in plain,
 kernel-generic terms, such as "Improve recovery from misbehaving drivers",
 never a list of the patches or the files they touch.
-- Three to six bullets, with related patches grouped by kind of bug, not by
-  file or area: use-after-frees, locking under recursion or NMI, lifecycle
-  bugs in new infrastructure, verifier-time hardening, cross-subsystem
+- A few bullets, with related patches grouped by kind of bug, not by file
+  or area: use-after-frees, locking under recursion or NMI, lifecycle bugs
+  in new infrastructure, verifier-time hardening, cross-subsystem
   dependencies, smaller one-liners. A bucket named after a feature ("X
-  fallout") hides that the bugs weren't sorted by kind.
-- Each bullet takes one to three lines and leads with the bug and its
-  visible effect. The fix is a clause, and only when it isn't the obvious
-  inverse of the bug: "A race could free an object while deferred work was
-  still in flight, closed by flushing the work before the free." No
-  mechanism or trigger detail.
+  fallout") hides that the bugs weren't sorted by kind. A bucket label
+  names the kind of change: "Hot path optimizations:", not "Hot paths:".
+- Each bullet is short and leads with the bug and its visible effect. It
+  states its main point, never every failure mode its commits cover. The
+  fix is a clause, and only when it isn't the obvious inverse of the bug:
+  "A race could free an object while deferred work was still in flight,
+  closed by flushing the work before the free." No mechanism or trigger
+  detail, and no sentence on how a fix works or what it gains. The first
+  draft is as short as the previous pull request's bullets.
+- A large pull stays short too: merge the bullets by theme into a few
+  compact ones.
+- A component with several fixes, such as one controller in a subsystem
+  pull, gets one top-level bullet that states the theme, never a bare
+  label, with nested bullets under it only where they add something,
+  separated by blank lines like top-level ones. When each nested bullet
+  would be a line or two, they collapse into the one bullet: the theme, a
+  colon, the bugs as short clauses, and an unrelated fix as a closing
+  "Separately, ..." sentence.
+- In a fixes pull, the selftests that come with the fixes get no bullet.
 - Bullets go in decreasing order of importance, and the less important an
   item, the shorter it is.
 - Replace function, type and symbol names with what they do, such as "the
@@ -168,14 +216,30 @@ never a list of the patches or the files they touch.
   is the news, such as a new option, type or config.
 - Changes to other subsystems pulled through this tree, such as lib, fs or
   mm changes, get their own bullet. The mainline maintainer wants to see
-  them.
+  them. A fix to another subsystem's own behavior says why it comes
+  through this tree: which subsystem it is in, whose ack or review it
+  carries and what in this tree builds on it, taken from the patch's
+  thread.
 - No "Misc" bucket. Fold each item into the right bucket or leave it as a
   bare one-liner at the bottom.
 - Patches applied late for a specific reason, such as a stable backport,
   are mentioned separately.
 - No credits for reviewers or reporters. The commits' tags carry them.
 - A header sentence orients the reader when the batch is unusually large
-  or crosses subsystems. The bullets deliver what it frames.
+  or crosses subsystems. The bullets deliver what it frames. An unusually
+  large fixes pull opens with one compact paragraph on why there are so
+  many: where the bugs come from and which interaction most of them sit
+  in, told as a story in high-level concepts with the hard part as an
+  example, never a list of mechanism names or a history by version. Check
+  the framing against the Fixes targets and earlier tag descriptions first.
+- A branch with dependencies or back-merges opens with paragraphs above
+  the bullets. Each dependency is named by its branch, with a note that
+  this tree is to be pulled after it and that the shortlog and diffstat
+  are against the release with it merged. The back-merges of the fixes
+  branch get one sentence: how many and why. Fixes that landed just before
+  the release and missed it get a short list with how many are marked for
+  stable, and no bullets of their own. A pull whose only extra history is
+  a fixes back-merge needs none of this.
 
 ## Customization
 - `$TREES` sets each tree's tag prefix, the subsystem name in subjects, the

@@ -76,7 +76,10 @@ and one reviewer also checking prose and style.
 10. Remove the reviewers' worktrees once their reports are moved out.
 11. Fix findings within the scope the user already authorized, without
     asking again. Ask only for a scope or design decision the task didn't
-    authorize, or for an action that needs its own approval.
+    authorize, or for an action that needs its own approval. A finding
+    whose fix would change behavior instead of repairing a clear defect is
+    such a design decision, even under an instruction to iterate until
+    clean: present it with its trade-off and let the user decide.
 12. Check corrections against the round's results instead of starting a new
     round, with the review prompts loaded once and reused. Review each
     correction with the callers and invariants it affects. A minor
@@ -90,6 +93,21 @@ and one reviewer also checking prose and style.
 2. Review it as a batch of one, as above.
 3. When asked to review a patch and write its description, present the
    review first and wait for the user's confirmation before writing.
+
+### Going over review points with the user
+A list of review points from the user, the user's own or pasted from a
+reviewer or a bot, is a discussion, whether or not it says so and even when
+its items read as directives.
+1. Take one point per turn: the background the point sits in, at a high
+   level, then the point, then stop for the user's reply. Never answer the
+   whole list in one message.
+2. Take the points whose answers shape the others first, and say so when
+   that departs from the list's order.
+3. A point is closed when the user says so. A reply that settles one part
+   of it, such as a name, doesn't close it.
+4. Edit only after the whole list is discussed, even when a point was
+   agreed along the way, because a later point can change an earlier
+   answer.
 
 ## Reference
 ### Driving review-prompts
@@ -189,6 +207,24 @@ A batch of workflow documents, plans or other prose gets no kernel path
 tracing and no review-prompts run. Reviewers check its scope, its
 consistency and whether a plan can be carried out, against the writing
 modules and the domain's own guidance.
+
+### Judging findings
+- A problem found in someone else's patchset by reading stays "not
+  reproduced" in the report until a run confirms it, when the user asks
+  for actual problems, because a run often shows that it needs a
+  non-default configuration or already exists on the base
+  ([debug/bug-report-triage](../debug/bug-report-triage.md#always-on-rules)).
+- A finding about the release a change lands in, such as the KernelVersion
+  of an ABI document, is checked against the current mainline cycle
+  ([maintain/branch-model](../maintain/branch-model.md#finding-the-active-branch)),
+  never the base's Makefile or a branch name. A subsystem branch named for
+  X.Y takes only fixes once X.Y's merge window has closed, so a new feature
+  based on it targets the release after.
+- Before dismissing a stale or racy read as harmless because a later check
+  overrides its result, trace every consumer of that result, including a
+  value handed back to a caller in a nested call and a caller that doesn't
+  run again on the retry. A known stale read next to a fix gets guarded in
+  the same patch.
 
 ### Effort
 Review counts against the task's effort budget

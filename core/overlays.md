@@ -39,7 +39,10 @@ back into the module.
 5. Put every rule, new or changed, under "Pending flush": the rule in plain
    words, the user's own words when they gave them, and the date. Whether
    it is generic or the user's own is decided at the flush.
-6. Follow the rule for the rest of the session, and tell the user which
+6. A rule about writing records the style and the content the user wants,
+   not a recipe: no exact line counts, numbers of diagrams or fixed
+   sequences of sections, unless the user gave them as such.
+7. Follow the rule for the rest of the session, and tell the user which
    overlay it went to.
 
 ### Flushing
@@ -55,7 +58,9 @@ be worth a review.
    it. A rule only the user wants stays in the overlay and moves to "Local
    facts". A generic rule is written into the module that owns it in the
    worktree, following CONTRIBUTING.md: no personal details, one home per
-   rule, the template and the module's voice.
+   rule, the template and the module's voice. Items that came from
+   separate incidents but teach one lesson become one rule, and an item a
+   module already covers adds nothing.
 4. Run `tools/check-leaks` and `tools/check-modules` in the worktree, and
    read the diff for private facts the tools can't catch.
 5. Commit under the commit gate

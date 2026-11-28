@@ -108,7 +108,36 @@ argument the reviewer needs.
   behavior the code shows to the code and its comments. A list of
   everything the patch does, in prose or as bullets, is too long to read
   and hides what matters. Bullets are for items of one kind that a reader
-  has to find, never for walking through the diff.
+  has to find, never for walking through the diff. Three or more such
+  items are a bullet list, never a comma series inside a sentence.
+- A failure that unfolds as a sequence of events is a numbered sequence,
+  one step per line, never one sentence that chains the steps with "but",
+  "so" and "and then".
+- A patch that adds a rule keeps the rule apart from the bookkeeping that
+  carries it: the rule first, with the situation in which it applies, then
+  the conversions, then why nothing observes the rule yet when that is so.
+- A sentence that answers a concern names the concern. "The queue can be
+  long and contended, and the lock keeps its consumer away during the walk"
+  tells a reader who hadn't thought of contention why the sentence is
+  there. "The queue sees no consumer then" doesn't.
+- A claim that a reorder or a moved side effect changes nothing argues from
+  the end effect: what the affected case now goes through and why that
+  outcome is acceptable. An invariant said to keep the case from arising
+  leaves the reader to trust the invariant.
+- A description claims no more than was established. A window that can open
+  "can" happen. A change that tightens a contract isn't written up as a
+  bug: no "Fix" in the subject, no listing of the race and no rule the
+  kernel never promised, though it still carries a Fixes: tag for the commit
+  that introduced the behavior. The effect on users is named at a high
+  level, not as a list of what they have to do.
+- A bug's history and reach take one compact paragraph that names the
+  commits, or are left to the Fixes tag.
+- A performance result stays high level: the load and the change in percent,
+  summarized across settings, with no cycle or instruction counts and no
+  overhead breakdowns.
+- A failure that depends on the toolchain names the affected toolchain the
+  way users know it, such as "older clang", in the subject and the body. A
+  feature macro is at most a clause for the precise criterion.
 
 ### What stays out
 - Diff narration: API walkthroughs ("X_init() does foo, X_next() does
@@ -125,7 +154,11 @@ argument the reviewer needs.
   removed code when ownership is evident, and correctness arguments and
   locking or lifetime proofs that belong at the code site. "The existing
   race in Z is unchanged and needs a separate fix" stays. "All other
-  callers are unchanged" goes.
+  callers are unchanged" goes. So does an argument the comments already
+  make, such as a barrier pairing or a join order, a paragraph that defends
+  the cost of the change, such as a lock now held across a callback, unless
+  the user asks for one, and a sentence that defends the patch against a
+  reading nobody raised.
 - Paths not taken. Never say what the change does not do, unless an
   elaborate design choice needs that rationale.
 - A failure mode nobody stated. When the user says the problem is X, write
@@ -139,8 +172,9 @@ argument the reviewer needs.
 - How a pointer was obtained. Every way a race can happen, when one phrase
   covers them all.
 - Sibling patch names, "this series" and "this patchset". Say "a later
-  patch" or "an earlier patch". A loop pass is named by its work, such as
-  "the init pass", never "iteration 2".
+  patch", "an earlier patch", or "in the following patches" attached to
+  the verb, never a trailing "see the next patches". A loop pass is named
+  by its work, such as "the init pass", never "iteration 2".
 - Model checking. A description never mentions the model. A cover letter
   may ([patches/cover-letters](../patches/cover-letters.md#testing-summary)).
 - A mechanism detail a reviewer flags as inaccurate. Drop it rather than
@@ -153,10 +187,21 @@ argument the reviewer needs.
 - Trivial fix, such as a typo, a wrong size or a single flag: the bug, the
   cause and the fix.
 - Fix for a reported bug: the bug, the fix and any collateral change that
-  isn't obvious, such as a reworked condition or a renamed parameter. The
-  length follows the complexity of the bug. Leave out how the subsystem
-  works, because the reader knows its locking and its macros. The bug
-  exists, so no "could potentially".
+  isn't obvious, such as a reworked condition or a renamed parameter. It
+  opens with one paragraph that states the problem as the user sees it and
+  how the patch fixes it, before any paragraph on why the problem arises.
+  The length follows the complexity of the bug, and the problem, its
+  consequence and the fix at a high level usually fit in about three short
+  paragraphs. Leave out how the subsystem works, because the reader knows
+  its locking and its macros. The bug exists, so no "could potentially".
+- One-line fix for a missing piece: the piece and where its absence bites,
+  in two or three sentences, without the story of the mechanism behind it.
+- Follow-up fix for a review finding on the patchset: the failure in a few
+  sentences, which are the path, why nothing handles the case there and
+  the consequence, then the fix in one paragraph. Never the reviewer's
+  step-by-step chain.
+- Mechanical regeneration, such as a generated header: what it picks up, and
+  nothing about values that changed without effect.
 - Preparation or mechanical patch, such as a rename, a move, a helper
   factored out, a wrapper inlined or a reorganization: about four lines
   that open with the change itself, in the form "Factor X out of Y so that
@@ -175,10 +220,19 @@ argument the reviewer needs.
   functional change.
   ```
 
+- A preparation patch that is more than a factoring leads with the
+  rationale, the coming change that needs it, stays at that level and is
+  compact. The mechanism gets a sentence or two after.
 - "No functional change", spelled out and never abbreviated, is only for
   renames, moves and pure refactors whose machine behavior is identical. A
   change to a code path, its ordering, its locking or its timing doesn't
-  qualify.
+  qualify. A patch that adds a rule no current path exercises, or that only
+  renumbers values, changes function without changing behavior and says "No
+  behavior change".
+- A closing claim of no change is either that statement, with the reason
+  each touched site is inert where it isn't obvious, or the name of the one
+  change. Never "little changes" followed by a list of what stays the same.
+  Trace every touched site before making the claim.
 - Real logic change: explain fully, but only the non-obvious parts.
 - Fix at the end of a chain of earlier commits: a one-paragraph history
   with the commits listed up front as `[N] <sha12> ("full subject")` and

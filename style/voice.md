@@ -190,7 +190,19 @@ These add to
   needs "X can happen". Drop an abstract topic sentence that restates the
   concrete sentence after it.
 - Keep the subtle points to two or three, and announce them with a count:
-  "Two things need care."
+  "Two things need care." A point about a replaced mechanism is compact:
+  what used to happen, the new rule, and the bound that makes it safe.
+- Paragraphs are a few lines. A longer one is compacted or split at its
+  seam.
+- A claim and its single reason share a sentence joined by "as": "drop the
+  special case as a task reaching it always has a slice". A sentence
+  called too compressed gets the missing reasoning, not more sentence
+  breaks.
+- A side effect of the change gets its own paragraph after the one that
+  states the change.
+- State the outcome alone: "is refused", not "is refused instead of
+  honored". A requirement on the other side is a capability: "has to be
+  able to handle the refusal".
 - Don't restate the symptom when the cause implies it. "Re-acquires an
   already-held rq lock" is the AA deadlock, so no "lockdep reports possible
   recursive locking" after it.
@@ -229,8 +241,9 @@ These add to
 - No colloquial idioms such as "shook out" or "fallout". Direct phrasing is
   clearer.
 - Name the mechanism. No vapid wrappers: "reason about", "handle", "deal
-  with", "work with", "think about", "steer", "drive", "provide X
-  semantics". "Have the scheduler reason about idle CPUs itself" says
+  with", "work with", "think about", "steer", "drive", "flag", "provide X
+  semantics". "Sets need_resched on the idle task", not "flags the idle
+  task". "Have the scheduler reason about idle CPUs itself" says
   nothing. "Switch the scheduler's idle picker from the kernel helper to a
   bitmap scan in BPF" says what changes.
 - Choose words by context, not from a ban list: ask whether the word claims

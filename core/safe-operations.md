@@ -68,6 +68,13 @@
 - Create the topic's directory under $SCRATCH at the start of a task, and
   check each path before writing to it.
 
+### Reporting where the work is
+Every report on work done in a tree or a worktree names its full path: the
+tree the user can read, and each review, build or posting worktree made
+for the task. That holds for every status update and the final report, not
+only when the tree is created, because the user opens the tree to check
+the work.
+
 ### Publication trees
 Publication trees are for reading code, looking up branches and commit IDs,
 and preparing and sending patches and pull requests. No builds, config

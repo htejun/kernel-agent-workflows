@@ -56,7 +56,20 @@ and wins where they differ.
   easier to follow than a chain of five-line helpers. Before adding a
   helper, count its callers. One caller and no concrete prospect of reuse
   means inline it. A helper earns its place with two or more callers, a
-  contract that stands apart, or a config-stub boundary.
+  contract that stands apart, or a config-stub boundary. Length alone
+  never justifies a split: a long linear sequence of stages reads fine in
+  one body, and a review of a decomposition judges whether the pieces have
+  callers or contracts of their own, not how long the original was. A
+  single-caller computation goes right above its one use.
+- A guard against state that can go stale goes at the structural
+  boundaries where the staleness can arise, such as after each phase that
+  can drop the lock, and at the handoff of the value, not after every
+  individual lock drop.
+- A new parameter that only one new user needs stays out of the existing
+  callers. Rename the backend with a suffix for the parameter, such as
+  `_timeout()`, and keep the old name as an inline wrapper with its
+  prototype unchanged.
+- A warning message is one short line.
 - An out-of-line function that runs only on a cheap condition, such as a
   static key or a flag, checks it inside the function in the .c file.
   Never a header inline wrapper that tests the condition plus a renamed

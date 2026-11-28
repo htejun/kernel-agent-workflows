@@ -59,7 +59,10 @@
 3. No output means that the fixed commit is only in an rc, a devel branch
    or a fixes branch. Add no stable Cc, because stable has no tree to
    backport the fix to when no release contains the bug. The fix goes into
-   the coming release through the normal flow.
+   the coming release through the normal flow. The exception is a fixed
+   commit that itself carries a stable Cc: the fix takes the same
+   `Cc: stable@vger.kernel.org # vX.Y+`, because the bug reaches every
+   stable tree the fixed commit is backported to.
 4. Otherwise add `Cc: stable@vger.kernel.org # vX.Y+`, with the release
    from step 2, to the tag block. It is a tag in the commit message only.
    Don't add the stable list to the mail's recipients by hand.
@@ -105,9 +108,15 @@ review from a different address than the one in the Cc.
   AI-generated report, that is the person who sent it, not the tool. Copy
   the name and address from the reporter's recent commits or mail, because
   a current signature can differ from older ones.
-- `Original-patch-by:` credits someone whose diff this specific patch
-  derives from. `Co-developed-by:` with their `Signed-off-by:` is for
-  shared authorship, and `Suggested-by:` for an idea without a diff.
+- `Originally-by:` credits someone whose diff this specific patch derives
+  from. `Co-developed-by:` with their `Signed-off-by:` is for shared
+  authorship, and `Suggested-by:` for an idea without a diff.
+- A patch written up from a diff that someone posted without a
+  Signed-off-by, such as an untested sketch in a reply, has the user as its
+  author, carries that person's `Originally-by:` directly before the
+  user's Signed-off-by, and links their mail. It never carries a
+  Signed-off-by they didn't give and never keeps them as the author,
+  because linux-next's checks reject a commit whose author didn't sign off.
 - `Cc:` is for someone who should see the work but didn't contribute to
   this patch.
 - Re-evaluate the tags of every patch when splitting a larger patch, and
@@ -175,7 +184,7 @@ starts. Both forms rewrite history, so the gates of
 - For trees that follow Documentation/process/maintainer-tip.rst, an
   overlay keeps each tag on its own line instead of combining them, because
   combined tags get in the way of automated tag extraction.
-- checkpatch reports Original-patch-by: as non-standard. For trees that
+- checkpatch reports Originally-by: as non-standard. For trees that
   want only standard tags, an overlay credits a derived diff with
   Co-developed-by: or Suggested-by: instead.
 - For trees that want submitting-patches.rst's form, an overlay writes

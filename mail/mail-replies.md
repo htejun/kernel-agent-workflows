@@ -52,7 +52,16 @@ A finished draft becomes a mail file as
   behavior.
 - Present design sketches as suggestions, leaving room for a better
   solution found while implementing.
-- Define every shorthand symbol before using it in a formula.
+- Define every shorthand symbol before using it in a formula. Introduce a
+  label taken from the code, such as a numbered case in a comment, with the
+  function it belongs to and what it does before using it.
+- Code in a mail body, such as a reproducer or a snippet, is indented by two
+  spaces, like quoted log lines. Check that it still runs once the indent is
+  stripped.
+- A tag in a reply, such as Tested-by or Acked-by, goes right after the text
+  it rests on, never below a long reproducer or log, where it gets missed.
+- A draft in another language is written natively in that language, not
+  translated point by point from the user's English.
 - Leave out standards or portability objections that have no concrete
   consequence for the implementation and interface under review. For
   example code, documenting its capacity limits can be enough. Keep review
@@ -77,6 +86,76 @@ A finished draft becomes a mail file as
   raised, don't push back on it.
 - Don't raise a kerneldoc-style `@name` on a local variable in a
   contributor's comment as a nit.
+- A point about code structure or design states the concern and the
+  direction. A mechanism may come along as one option among others ("one
+  way could be ...", "e.g."), never as the required shape, and with no
+  replacement code unless the user gave it. When several fixes work, list
+  them as options. A point that follows necessarily from the rest of the
+  proposal is the exception: state it as a consequence ("It has to ..."),
+  because suggestion phrasing is for points where the implementer has a
+  choice.
+- Say when a problem happens as the condition and one concrete example, not
+  as a list of every path that reaches it.
+- An objection to an interface rests on its concrete consequence, such as
+  what a per-CPU listing does on a machine with a thousand CPUs, not on a
+  judgment followed by an ask.
+- End at the finding. No verdict line telling the contributor to drop the
+  patch, no closing question that names their mistake, and no closing
+  paragraph that judges their work. When the user wants a review to push for
+  better quality, the inline points carry that.
+- A bug found in existing code while vetting a patch is pointed out as a
+  separate issue in a few sentences. Never fold it into the patch as a
+  requested change, and propose no fix unless the user gives one.
+
+### Stance toward other maintainers
+- A claim about code the user doesn't maintain that rests on reading, not on
+  its owners' confirmation, carries the user's hedge, such as "AFAICS". A
+  point that reaches into a field where the recipients are the experts goes
+  out as a question or a suggestion with the user's hedge about
+  familiarity, from the first draft, never as a stated rule.
+- A judgment on someone's design opens as a question or a concern ("I
+  wonder whether ..."), a wish that a mechanism go away later is a hope, and
+  a suggestion nobody has argued against is put plainly ("Maybe X should
+  ...?"). "Wouldn't it be better to ..." implies that the recipient proposed
+  something else.
+- Accepting a proposal is a plain acceptance, such as "Yeah, that works.",
+  not a ranking against the user's own earlier one.
+- A reply that proposes a direction the maintainer just called unappealing
+  acknowledges the concern without arguing it, states the user's view with
+  the user's hedge, and invites a look at the patch instead of presenting
+  it as the answer.
+- Once a reply proposes a shape, it doesn't list the alternatives the user
+  dislikes, because the proposal already rules them out. A reply that says
+  why an alternative doesn't fit states the obstacles in one short paragraph
+  and doesn't walk back through how the posted patches cover each case.
+- A reply that steps back from reviewing a series backs the user's reason
+  with concrete points from the series, leads with the user's own
+  objection, and phrases the points as observations, not accusations.
+- A note telling other maintainers that their code is affected states the
+  requirement the code has to meet and gives a fix as an example, not as
+  the one remedy.
+- When the user calls a point soft, the first draft is soft ("I think",
+  "I'd say"), however blunt the user's notes are.
+
+### Bug reports and other short mail
+- A bug report says what happens, the mechanism and the reproducer with its
+  output, at the level a maintainer needs to find the spot: what goes wrong
+  in each case in a sentence or two, and how it reproduces in words, such as
+  "reliably" or "rarely, with a widened window". No per-run counts, no walk
+  through the mechanism, and nothing that wasn't verified, such as a "since
+  <commit>" line that rests on reading the code.
+- A retest reply is one sentence saying that the issues are fixed, then the
+  Tested-by. It doesn't list the issues again or say how they were tested.
+- A heads-up on someone else's patches, such as another affected user or a
+  routing ask, is one short paragraph per point: the affected path in a
+  clause, and the ask.
+- A design pushback states each of the user's points in a sentence or two:
+  the objection, the direction, the contrast and the pointer, without
+  supporting call paths or history unless the user asks for them.
+- A poke that asks a maintainer to route a patch asks them to take it, not
+  to look at it.
+- A note on a thread about a fix-up to an applied commit is a sentence or
+  two in a casual register, with no greeting, link or quoted tag.
 
 ### Acknowledgments of applied patches
 - The body is one sentence, `Applied to <tree>/<branch>.`, then the user's
@@ -99,8 +178,20 @@ A finished draft becomes a mail file as
   - Code changes: `Applied to <tree>/<branch> with the following
     changes:`, then the changes as `- ` bullets, with the diff.
   - Changes too big for that: post a new version as a reply instead.
-- A follow-up suggestion is one bullet: the gap, the fix and the ask,
-  nothing more.
+  - A fix-up is named by its effect, such as "the code refilled to avoid
+    unnecessary line breaks", never by a local setting such as a column
+    limit.
+- An acknowledgment says what the apply did when it did more than add the
+  patch. One that replaced a commit already on the branch names the replaced
+  commit.
+- A partial apply, patches 1 to k of a larger patchset, says `Applied 1-k to
+  <tree>/<branch>.` and threads as
+  [mail/thread-roots](../mail/thread-roots.md#procedure) describes.
+- An issue noted for a follow-up is one line that names the gap, with no
+  trigger sequence, no prescribed fix and no request to send patches. Keep
+  the list to a few items.
+- An answer to a reviewer's question states the user's answer in the user's
+  terms, without restating the question's premise or adding qualifiers.
 - Write narrative only for a concrete addition, such as a real follow-up
   bug, a tag change or a new version.
 - No second-person reference to a reviewer's reply, such as "with your
@@ -130,7 +221,24 @@ A finished draft becomes a mail file as
   this") and no decisions ("I'll decide") for steps the user only mentioned
   or defers to an expert on. "I'll proceed as advised" is the shape.
 - Keep the user's qualifications about recalled behavior and its precision,
-  such as "IIRC" or "roughly".
+  such as "IIRC" or "roughly". A sweeping claim keeps the qualifier that
+  makes it true: "the only material difference", not "the only difference".
+- The user's notes for a reply are its content, not its wording, order or
+  tone. Write a reply that reads well and keeps every point, never one
+  paragraph per note in the user's phrasing. A remark from the user about
+  the tone to hit is a direction too, not text to paste.
+- A suggestion the user gave as a bare ask goes out as the ask, with no
+  sentence added to justify it.
+- When the user wonders aloud what became of something, the draft states
+  what the agent found, not a question put to the people involved.
+- Vet the user's technical points against the code before drafting, asked
+  or not, report the result and wait for the go. A point that can't work as
+  stated goes back to the user, never into the draft with a caveat.
+- Before analyzing a review finding on a new version, a bot's included,
+  check the answers given on earlier versions and the decisions standing in
+  the thread. A finding answered before gets that answer again, not a new
+  analysis. Before flagging wording in someone's patch, check where it came
+  from, because it may be the user's own from an earlier review.
 - State the user's judgment in the user's terms, and attach no consequence
   the user didn't give. When the user calls duplicated code brittle, the
   draft says brittle, not that the copy will go stale when the original

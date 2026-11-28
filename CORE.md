@@ -174,7 +174,9 @@ mechanics, work the mechanics out instead of stopping.
   reader needs.
 - A comment gets its final wording in the patch that introduces it, because a
   rewrite by a later patch in the same patchset makes reviewers read it twice
-  and leaves interim text in the history.
+  and leaves interim text in the history. A few lines that change along with the
+  code they describe are fine
+  ([details](patches/comments-kerneldoc.md#comments-across-a-patchset)).
 - [GATE] Before committing a patch: no added comment narrates the code or refers
   to sibling patches or future plans, and every added kerneldoc summary is
   capitalized, because stale comments mislead and one summary form keeps
@@ -406,9 +408,11 @@ mechanics, work the mechanics out instead of stopping.
   test-merge build, the names and the diffstat were verified, because a
   published tag can never be moved or deleted.
 - [GATE] Before sending a pull request: the tag is pushed, `git request-pull`
-  exits 0, and the mail body is its output verbatim, because mainline pulls
-  exactly what the public tag holds, and a failing request-pull means the tag
-  there doesn't match.
+  exits 0, and the mail body is its output verbatim, except for a diffstat
+  replaced as [a branch with more
+  history](maintain/pull-request.md#a-branch-with-more-history) describes,
+  because mainline pulls exactly what the public tag holds, and a failing
+  request-pull means the tag there doesn't match.
 
 ## [test/machine-access](test/machine-access.md)
 

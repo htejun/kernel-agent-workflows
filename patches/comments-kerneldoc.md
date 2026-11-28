@@ -12,7 +12,9 @@
   buries the fact the reader needs.
 - A comment gets its final wording in the patch that introduces it,
   because a rewrite by a later patch in the same patchset makes reviewers
-  read it twice and leaves interim text in the history.
+  read it twice and leaves interim text in the history. A few lines that
+  change along with the code they describe are fine
+  ([details](#comments-across-a-patchset)).
 - [GATE] Before committing a patch: no added comment narrates the code or
   refers to sibling patches or future plans, and every added kerneldoc
   summary is capitalized, because stale comments mislead and one summary
@@ -45,6 +47,24 @@
   has several causes.
 - Every sentence states a fact. "Use beside the allocation." parses as a
   sentence and states nothing. Either say the fact or delete the sentence.
+- The reason a comment gives is the one that requires the behavior, its
+  purpose or its contract, never a property that happens to go with it.
+  "These queues are kernel FIFOs, so consuming them skips the check" names
+  a property. The reason is what the queues are for.
+- A comment names the concrete actor and what can happen, not how often:
+  "the kernel can put the task here", not "placement often queues it". A
+  comment on code that tests an abstraction names the abstraction, not its
+  only user today.
+- A workaround is explained in full, beyond the usual short comment: the
+  goal, why the obvious way fails, what the code does instead and what
+  that costs.
+- A comment on an encoded value says what each value means and stops. It
+  doesn't argue why other encodings fail.
+- Explain at a high level instead of listing each case. Once a comment has
+  said that a resource was taken away, it doesn't list the ways using it
+  would go wrong. A terse conclusion gets its reason spelled out.
+- Paragraphs stay short, each with one plain point. A long one is broken
+  up, not compressed until it is cryptic.
 
 ### What stays out
 - A play-by-play of the body, a restatement of the signature, or a line
@@ -57,7 +77,20 @@
 
 ### Where to say it
 - At a check, state the invariant that holds there and what a violation
-  means, not how the situation arises.
+  means, not how the situation arises. Say why the check has the shape it
+  has, the part a reader would question, such as why a mask is intersected
+  with another, not only what it matches. After a call that can drop a
+  lock, the comment reads "foo() may have dropped the rq lock".
+- A comment states what its own site guarantees and stops. What a later
+  site in the function handles belongs to that site's comment, and what a
+  consumer in another subsystem does with a variable belongs at the
+  consumer.
+- Two sites that share a mechanism each say what they are for: the common
+  event, what this site handles, what the other one handles and why the
+  work is split, with a reference each way.
+- A comment on a locking choice gives the reason for the choice before its
+  mitigation: when a lock is held across a loop instead of cycled per
+  iteration, say what cycling would expose.
 - At a use site, cite the contract the layer boundary documents, after
   checking that it covers the site. Never re-derive it from another
   layer's internals, explain how an underlying framework works, or add
@@ -74,7 +107,15 @@
   here until the headers are synced".
 - A barrier or race comment says who wrote what and what the reader on the
   other side sees, one fact per short sentence, in plain words. Never
-  compress the mechanism into a noun phrase the reader has to unpack.
+  compress the mechanism into a noun phrase the reader has to unpack. A
+  barrier comment first names its counterpart ("Pairs with smp_mb() in
+  foo()."), then says "either X sees Y or Z sees W", and names each access
+  it orders by position, "the read above" or "the write below", never a
+  bare "this".
+- A paragraph that argues why an unlocked or racy test is safe opens with
+  what it is about ("foo_is_dead() is tested without the lock, and that is
+  safe"), names the tested function or field, then gives the events in
+  the order they happen, each racing case in its own sentence.
 - Enum and flag entries get one-line meanings. Protocol detail, such as who
   sets and clears a flag, under which lock, and the race windows, lives in
   the function that enforces it, and the entry refers to that function
@@ -93,6 +134,10 @@
   behavior in one sentence without naming the later patch. Code the earlier
   patch needs for its own correctness stays, with comments local to that
   code, and the later patch removes the code and its comments together.
+- The final-wording rule is for a later patch that changes much of what an
+  earlier one added. A comment that a later patch rewrites by a few lines,
+  as the code it describes changes, evolves with the code, because each
+  patch's comments must be accurate for that patch.
 
 ### Form
 - A multi-line comment puts `/*` and `*/` on their own lines, except where

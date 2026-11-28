@@ -90,6 +90,9 @@ Tone and length follow
 [mail/mail-replies](../mail/mail-replies.md#replies). On a pull request:
 - A comment opens with the substance, with no greeting and no opening
   pleasantry, because filler makes it harder to read.
+- Wrap every `@name`, such as a kerneldoc-style field or parameter
+  reference, in backticks, because GitHub turns a bare one into a mention
+  and notifies the account of that name.
 - Match the scope the user asked for. When asked only to note problems,
   report observations without adding requests, fixes or CI requirements.
 - No list of what is good, no cost and benefit case for a nit, no answers

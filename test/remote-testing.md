@@ -3,7 +3,8 @@
 - **Load when:** deploying a kernel to a test machine or VM, rebooting or
   kexec'ing one, running tests on one, or analyzing and reporting test
   results.
-- **Parameters:** `$MACHINES`, `$ROOT_OK_HOSTS`, `$SCRATCH`
+- **Parameters:** `$MACHINES`, `$ROOT_OK_HOSTS`, `$SCRATCH`,
+  `$MACHINE_LOCK`
 - **Depends on:** [test/machine-access](../test/machine-access.md),
   [core/validation-scope](../core/validation-scope.md),
   [core/evidence-discipline](../core/evidence-discipline.md),
@@ -232,6 +233,29 @@ it, look for their work:
 When something is running that the agent didn't start, stop and ask the
 user, naming what runs and since when. Never kill another session's
 process or VM. The overlay names what usually runs on each machine.
+
+A scan sees only what runs at that moment: another session can deploy a
+kernel or start a run between the scan and the test. With `$MACHINE_LOCK`
+set, a per-machine lock arbitrates the machines between agent sessions and
+takes the place of the scan:
+- Take the machine's lock before the first access, power-on and console
+  capture included, take it again before every step, which renews it and
+  fails once another session holds it, and release it when the task is
+  done with the machine.
+- The lock lives on the workstation, not on the machine, because a kexec
+  or a power-off would lose it there, and a dead machine is when
+  arbitration matters most. It belongs to the agent session and lapses
+  when that session exits, the workstation reboots or its idle lease runs
+  out, so that no failure strands a machine. A run longer than the lease
+  takes a longer one or renews it from its poll loop.
+- Held by another session: use another machine or wait. Break a lock only
+  when the user says so.
+- A session that takes over an expired lease from a live session tells
+  that session, or the user when it can't, so that the lapse isn't silent.
+  The session told stops touching the machine and takes the lock again
+  before any further use.
+- After taking a lock another session held since, check the running
+  kernel, the shared mount and kdump again before use.
 
 ### Console monitoring
 - The console is the authoritative record of OOMs, panics, lockdep reports

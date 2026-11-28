@@ -110,7 +110,11 @@ on.
 check_max_stack_depth() sums the deepest stack access of each subprogram
 along every call chain, each rounded up to 16 bytes with a JIT and 32
 without, against 512 bytes. The may_goto slot is added after the check and
-doesn't count.
+doesn't count. From v7.4, a JIT that reports bpf_jit_supports_large_stack(),
+as x86-64 and arm64 do, raises the budget to MAX_BPF_STACK_JIT, 2 KiB over
+a call chain, and 512 bytes remains the limit for interpreted programs and
+the other JITs. Check against the limit of the oldest kernel the program
+has to load on.
 
 Programs on a private stack are checked per frame instead: each subprogram
 frame of 64 bytes or more gets its own stack and fails alone, with "stack
@@ -232,13 +236,16 @@ tools/testing/selftests/bpf/progs/arena_*.c.
   an associated arena". `asm volatile("" :: "r"(&arena));` makes the
   reference. Put it in the shared lookup helper so that every caller gets
   it, as `QMAP_TOUCH_ARENA()` in tools/sched_ext/scx_qmap.bpf.c does.
-- Atomic instructions on arena memory need JIT support. x86-64 rejects
-  the fetch forms of AND, OR and XOR, such as `__sync_fetch_and_or()` with
-  its result used, and arm64 needs LSE atomics. The verifier reports
-  "BPF_ATOMIC stores into R<n> arena is not allowed". A word that needs one
-  of those operations goes in .bss on x86-64. Other atomics work on arena
-  memory, and scx's arena spinlock lives in the arena. A counter with one
-  writer can use a plain `++`.
+- Atomic instructions on arena memory need JIT support. Before v7.4,
+  x86-64 rejects the fetch forms of AND, OR and XOR, such as
+  `__sync_fetch_and_or()` with its result used, and arm64 needs LSE
+  atomics. The verifier reports "BPF_ATOMIC stores into R<n> arena is not
+  allowed". A word that needs one of those operations goes in .bss on
+  x86-64 when the program has to load on those kernels. d9efbaed7e61 ("bpf,
+  x86: Support fetching AND/OR/XOR atomics in arena") lifts the x86-64
+  restriction in v7.4. Other atomics work on arena memory, and scx's arena
+  spinlock lives in the arena. A counter with one writer can use a plain
+  `++`.
 - Never mark shared or arena fields `volatile`. It stops compiler caching
   but gives no atomicity or ordering. Use the compiler's atomic builtins:
   `__sync_fetch_and_add()` and `__atomic_load_n(..., __ATOMIC_RELAXED)`

@@ -481,6 +481,10 @@ quilt-on-git branch.
 7. Check out the quilt-on-git branch again.
 
 ### Taking a posted patchset into a series
+A tree for reviewing someone else's posted patchset is built this way too,
+in a worktree of its own on a new branch at the patchset's base
+([setting up a tree](#setting-up-a-tree)), never as `git am` commits on a
+detached head, because the user reads and edits the patches as a series.
 1. Fetch the patchset into $SCRATCH with `b4 am -o $SCRATCH/<topic>
    <msgid>`, and read its thread
    ([mail/lore-thread](../mail/lore-thread.md#procedure)).
@@ -561,7 +565,12 @@ the final commit and the push.
 - While iterating on a patch with the user, keep it on top. The user edits
   the source live, and the next refresh records those edits into the top
   patch. No `quilt push -a` to check the whole series while working through
-  patches one by one. Check up to the patch at hand.
+  patches one by one. Check up to the patch at hand, and push the rest of
+  the stack back once, with its offset refreshes and the rebuild, when the
+  patch is settled.
+- During that iteration, refresh the patch right after each change, once
+  its checks pass and before the build and the tests start, so that the
+  user can read the patch file while they run.
 - `quilt diff` shows the patch. `quilt diff -z` shows the changes not yet
   refreshed into it, and only a non-empty `quilt diff -z` means the patch
   needs a refresh.

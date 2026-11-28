@@ -76,7 +76,9 @@
 2. Choose the target branch
    ([choosing the target branch](#choosing-the-target-branch)), with the
    check of any Fixes tag and the stable Cc decision.
-3. Review the patches
+3. Review the patches, unless they are the user's own and went through the
+   milestone review during development, which the thread's review then
+   completes
    ([review/patchset-review](../review/patchset-review.md#procedure)). Apply
    them with `git am` onto a one-shot branch from the target branch, in a
    worktree under $WORKTREE_ROOT, and review that range. A single patch is
@@ -191,6 +193,11 @@ Never assume a target. Verify it.
   selftest policy in $TREES names, Fixes tag or not. Without a policy, ask.
 - When the target branch lacks a commit the patch depends on, stop and follow
   [core/git-safety](../core/git-safety.md#when-an-apply-hits-a-missing-dependency).
+
+### Selecting patches by review state
+An instruction that selects patches by review state, such as "apply the
+ones X acked", counts Acked-by and Reviewed-by alike, because both mean
+that the reviewer approved the patch.
 
 ### Signed-off-by and author
 - A contributor patch gets the committer's Signed-off-by from

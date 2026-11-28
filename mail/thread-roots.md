@@ -47,7 +47,11 @@ Take the first case that fits.
    choice.
 4. An acknowledgment of applied patches: thread on the original posting,
    the cover letter for a patchset and the patch for a single patch. Never
-   thread it on a reviewer's reply, which buries it one level down.
+   thread it on a reviewer's reply, which buries it one level down. A
+   partial apply, patches 1 to k of a larger patchset, replies to patch k,
+   the last one applied, with patch k's subject and recipients and with
+   References naming the cover letter, then patch k, because a reply to
+   the cover letter reads as an apply of the whole patchset.
 5. A per-patch review reply: thread on the patch itself, with References
    listing the cover letter, then the patch.
 6. A reply to an automated report, such as a build robot or a CI bot:

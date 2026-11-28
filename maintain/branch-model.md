@@ -44,7 +44,10 @@
 1. Update each tree's master from mainline. With a local mainline clone,
    pull it, then run `git -C <tree> fetch <mainline clone> master:master`.
 2. List the fixes mainline doesn't have yet: `git -C <tree> log --oneline
-   master..for-X.Y-fixes`.
+   master..for-X.Y-fixes`. Never count against a master that wasn't
+   fetched first, because during a merge window a stale master still sits
+   at the release, and the count then includes the devel branch mainline
+   already merged. `unsent_count` in $TREE_STATE is the cross-check.
 3. Repeat for every maintained tree in $TREES that has a fixes branch for
    the cycle. Each tree's commands run in their own shell call
    ([core/safe-operations](../core/safe-operations.md#before-a-shell-command-that-targets-a-repository)).

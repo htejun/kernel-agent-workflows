@@ -73,6 +73,12 @@ recipes for testing, tracing and reviewing schedulers.
 8. Run on a small VM for the basic bugs and on a large multi-node machine
    for the scaling ones, with 32 or more workers per cgroup to expose
    per-CPU locking races.
+9. A scheduler that can host sub-schedulers or run as one gets these
+   scenarios on every update, ahead of its root-only suites: attach, load
+   moving in and out of the delegated CPUs, detach and reattach, churn in
+   the parent's own partitioning with a sub-scheduler attached, and the
+   parent exiting under one. A run in root mode alone leaves the mode that
+   breaks most often untested.
 
 ## Reference
 ### Interface changes
@@ -166,6 +172,15 @@ in a sched_ext tree is `kernel/sched/ext/*`, `kernel/sched/sched.h`,
   cgroup is gone, so the only late arrival for an old record is its own
   detach, which finds it by cgroup ID with a plain compare and clear.
   Don't write detach code or comments that assume an attach raced it.
+- Before v7.4, a parent's `ops.sub_attach()` can also arrive for a cgroup
+  whose rmdir already returned, followed by its `ops.sub_detach()`, because
+  the enable checked `CSS_ONLINE` only after the callback. 0aba89317f38
+  ("sched_ext: Call ops.sub_attach() only while the cgroup is online")
+  closes that window. A parent that still loads on older kernels, and
+  whose cleanup on cgroup removal changes a record, checks ownership in
+  attach under the lock that cleanup takes.
+- In a condition, test `scx_rescue_enabled()` before the trigger flag and
+  every other term, so that root-only setups pay for nothing else.
 - A scheduler may always preempt its own tasks and its sub-schedulers'
   tasks. `SCX_CAP_PREEMPT` is needed only to preempt a task outside its
   subtree, an ancestor's or an unrelated scheduler's. The kernel counts a
@@ -260,6 +275,11 @@ These focus areas add to the review in
 - Direction: source and destination stay consistent across the push path
   (idle CPU selection), the pull path (consuming from a DSQ) and
   preemption.
+- Error paths: what the BPF scheduler sees after `scx_error()` or
+  `scx_bpf_error()` doesn't matter. Judge such a path on two things only:
+  the scheduler can be ejected, and every task is recovered. A kfunc's
+  return value, a late `ops.dequeue()` or a task that waits for the bypass
+  cycle on that path is not a finding.
 
 ### Bug patterns
 For [debug/bug-report-triage](../debug/bug-report-triage.md#bug-patterns):
