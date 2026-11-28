@@ -589,8 +589,10 @@ def main():
         print(__doc__)
         return 2
     here = os.path.dirname(os.path.realpath(__file__))
-    top = git('-C', here, 'rev-parse', '--show-toplevel').strip()
-    os.chdir(top)
+    # tools/ sits at the top of the repository. Asking git for the top fails
+    # under a hook in a linked worktree, where GIT_DIR is set and git takes
+    # the current directory as the top.
+    os.chdir(os.path.dirname(here))
     if args == ['--index']:
         files = {p for p in git('ls-files', '-z').split('\0') if p}
         with tempfile.TemporaryDirectory() as tmp:
