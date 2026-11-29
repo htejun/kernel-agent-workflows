@@ -14,8 +14,7 @@ reads its instructions from AGENTS.md files.
   [mailbox/mail-send](../mailbox/mail-send.md#the-send-flow) with
   `sandbox_permissions="require_escalated"` from the first attempt. The
   restricted sandbox blocks the network and the keyring lookup a sendmail
-  tool's password command makes, so the send fails there. Don't try the
-  send inside the sandbox first.
+  tool's password command makes, so the send fails there.
 - The escalation setting leaves the approved command unchanged, so the
   send gate's "runs exactly as presented" still holds
   ([core/publishing](../core/publishing.md#before-publishing)).

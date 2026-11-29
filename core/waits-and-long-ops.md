@@ -7,13 +7,11 @@
 
 ## Always-on rules
 - Run long operations one at a time and verify each before starting the
-  next, because a second operation started on a failed one wastes its run
-  and hides the failure.
+  next: one started on a failed one wastes its run and hides the failure.
 - Every wait has a deadline and checks progress against ground truth, never
-  against what the job or sub-agent reports about itself, because a stuck
-  job and a slow one look the same from outside.
+  against what the job or sub-agent reports about itself.
 - Read the output of every background command and confirm that it succeeded
-  before going on, because a silent failure looks like silent success.
+  before using its result, because a silent failure looks like success.
 
 ## Procedure
 1. Before starting, estimate the duration and set a deadline from it. An
@@ -29,8 +27,6 @@
    of build artifacts, the process tree under the job, and log tails.
 4. Two checks without progress means the job is stuck. Take over, kill the
    idle process, and investigate.
-5. When a long operation fails, read the error. Never retry blindly or work
-   around the symptom.
 
 ## Reference
 - Suspend and pause mean SIGSTOP to the runner and its workers, which keeps
@@ -41,7 +37,3 @@
 - A sub-agent saying it is waiting is not progress. Check what it waits on.
 - A build waiting at a new config prompt looks like a hang. Avoid the prompt as
   [review/kernel-build](../review/kernel-build.md#procedure) describes.
-
-## Pitfalls
-- A failed pull in a background command went unnoticed and produced wrong
-  commit IDs further on. Read every result before using it.

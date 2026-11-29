@@ -1,16 +1,16 @@
 # Patchset review
 
-- **Load when:** a coherent batch of patches is ready for broader testing
-  or for posting, the user asks for a review of a patch, a commit or a
-  patchset, or review findings need verifying and fixing.
+- **Load when:** a batch of patches is ready for broader testing or for
+  posting, the user asks for a review, or review findings need verifying
+  and fixing.
 - **Parameters:** `$REVIEW_PROMPTS`, `$FORMAL_MODEL`, `$SCRATCH`,
   `$WORKTREE_ROOT`, `$PLAN_DIR`
 - **Depends on:** [core/validation-scope](../core/validation-scope.md),
   [core/evidence-discipline](../core/evidence-discipline.md),
-  [core/waits-and-long-ops](../core/waits-and-long-ops.md),
   [patches/patch-descriptions](../patches/patch-descriptions.md),
   [patches/comments-kerneldoc](../patches/comments-kerneldoc.md),
   [patches/cover-letters](../patches/cover-letters.md),
+  [patches/line-widths](../patches/line-widths.md),
   [review/formal-model-check](../review/formal-model-check.md),
   [code/kernel-idioms](../code/kernel-idioms.md)
 
@@ -21,25 +21,17 @@ and one reviewer also checking prose and style.
 ## Always-on rules
 - Review at milestones: one batch review when a coherent batch is ready
   for broader testing or for posting, never one per patch, edit or commit
-  update, because a review per edit slows the work and a correction gets a
-  focused check instead.
-- Skip the milestone review only when the user says "skip review", because
-  it catches what building and testing miss before the batch moves on.
-- Judge a finding about patch N against the tree with patches 1..N
-  applied, never the final tree, and report one that a later patch
-  resolves as "valid at N, resolved by N+k", because every patch has to
-  build and work on its own for bisection.
+  update.
+- Skip the milestone review only when the user says "skip review".
 - Sub-agents inherit the parent's model. Never set a different one,
-  because the user chose the model for the work, and a smaller one misses
-  what the parent would find.
+  because a smaller one misses what the parent would find.
 
 ## Procedure
 ### Running a milestone review
-1. Start a round at a milestone: a coherent implementation or correction batch
-   ready for broader testing, or a finished patchset ready for posting. Builds
-   and focused development tests may come first
-   ([review/kernel-build](../review/kernel-build.md#procedure)). Keep each patch
-   reviewable while the batch grows.
+1. Start a round at a milestone: a coherent implementation or correction
+   batch ready for broader testing, or a finished patchset ready for
+   posting. Builds and focused development tests may come first. Keep each
+   patch reviewable while the batch grows.
 2. Put every commit since the head the last round recorded in the batch, as
    one range `<base>..<head>`, including tooling, scripts, documentation
    and trivial changes. A batch without code is reviewed as in
@@ -51,36 +43,32 @@ and one reviewer also checking prose and style.
    changed behavior. Give each reviewer its own detached worktree
    ([tree state](#tree-state-for-each-reviewer)) and the
    [reviewer prompt](#reviewer-prompt). One of them also reviews
-   [prose and style](#prose-and-style) for every patch in the batch, and
-   the main agent runs the width audit over the batch.
+   [prose and style](#prose-and-style) for every patch in the batch.
 5. With `$FORMAL_MODEL` on, every reviewer names each protocol in the batch
    that meets the model check's
    [trigger](../review/formal-model-check.md#when-a-patchset-needs-a-model).
-6. Wait for the reviewers as
-   [core/waits-and-long-ops](../core/waits-and-long-ops.md) describes.
-7. Re-check each finding against the tree of the patch it names before
-   accepting it ([core/evidence-discipline](../core/evidence-discipline.md)).
-   The reviewers already ran review-prompts' false-positive guide as part
-   of its protocol. `/kverify` in the main session checks only that
-   session's own analysis, so it doesn't verify a sub-agent's findings.
-8. With `$FORMAL_MODEL` on, the main agent or one dedicated sub-agent
-   models the named protocols after the round, as
-   [review/formal-model-check](../review/formal-model-check.md#procedure)
-   describes.
-9. Report the material findings and their resolution, in proportion to the
+6. Re-check each finding against the tree of the patch it names before
+   accepting it ([judging findings](#judging-findings)). The reviewers
+   already ran review-prompts' false-positive guide as part of its
+   protocol. `/kverify` in the main session checks only that session's own
+   analysis, so it doesn't verify a sub-agent's findings.
+7. With `$FORMAL_MODEL` on, the main agent or one dedicated sub-agent
+   models the named protocols after the round
+   ([review/formal-model-check](../review/formal-model-check.md#procedure)).
+8. Report the material findings and their resolution, in proportion to the
    change: for each finding, its severity, location and trigger, and the
    patch it is valid at. Style findings keep their own form. With
    `$FORMAL_MODEL` on, the report carries the model lines either way.
    Record the reviewed head in the report or under `$PLAN_DIR`, so that the
    next round knows where it starts.
-10. Remove the reviewers' worktrees once their reports are moved out.
-11. Fix findings within the scope the user already authorized, without
+9. Remove the reviewers' worktrees once their reports are moved out.
+10. Fix findings within the scope the user already authorized, without
     asking again. Ask only for a scope or design decision the task didn't
     authorize, or for an action that needs its own approval. A finding
     whose fix would change behavior instead of repairing a clear defect is
     such a design decision, even under an instruction to iterate until
     clean: present it with its trade-off and let the user decide.
-12. Check corrections against the round's results instead of starting a new
+11. Check corrections against the round's results instead of starting a new
     round, with the review prompts loaded once and reused. Review each
     correction with the callers and invariants it affects. A minor
     correction gets a focused check and joins the next milestone, unless
@@ -146,8 +134,7 @@ patch N is judged against. review-core writes review-inline.txt and
 review-metadata.json into the current directory, so the worktree also
 keeps each reviewer's reports apart from the others and out of the kernel
 tree. The worktrees go under $WORKTREE_ROOT, like every worktree of a task
-the agent is sent off to do
-([core/safe-operations](../core/safe-operations.md#always-on-rules)).
+the agent is sent off to do.
 
 ```
 git -C <tree> worktree add -d $WORKTREE_ROOT/<topic>-review-<reviewer> <first sha>
@@ -156,8 +143,7 @@ git -C <tree> worktree remove $WORKTREE_ROOT/<topic>-review-<reviewer>
 ```
 
 After each commit, the reviewer moves its two report files to
-`$SCRATCH/<topic>/review/reports/<sha12>/`. The worktree is removed after
-the round.
+`$SCRATCH/<topic>/review/reports/<sha12>/`.
 
 ### Reviewer prompt
 Fill in and adapt:
@@ -209,6 +195,10 @@ consistency and whether a plan can be carried out, against the writing
 modules and the domain's own guidance.
 
 ### Judging findings
+- A finding about patch N is judged against the tree with patches 1..N
+  applied, never the final tree, because every patch has to build and work
+  on its own for bisection. One that a later patch resolves is reported as
+  "valid at N, resolved by N+k".
 - A problem found in someone else's patchset by reading stays "not
   reproduced" in the report until a run confirms it, when the user asks
   for actual problems, because a run often shows that it needs a
@@ -233,8 +223,6 @@ rounds for test harnesses, manifests or release readiness, because the
 milestone round already covers them.
 
 ## Customization
-- `$FORMAL_MODEL` adds the model trigger and the model lines to every
-  round.
 - An overlay can add review focus areas for a subsystem or a project, say
   how the review-prompts commands are installed, and allow pulling
   `$REVIEW_PROMPTS` without asking.

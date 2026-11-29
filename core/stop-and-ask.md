@@ -1,25 +1,22 @@
 # Stop and ask
 
-- **Load when:** a step fails, surprises, or needs a choice, and the agent
-  must decide whether to solve the problem or to ask the user.
+- **Load when:** a step fails, surprises or needs a choice.
 - **Parameters:** none
-- **Depends on:** [core/evidence-discipline](../core/evidence-discipline.md)
+- **Depends on:** none
 
 ## Always-on rules
-- Solve mechanics and stop only for genuine blockers, because asking about
-  a solvable problem wastes the user's time and guessing past a blocker does
-  damage.
+- Solve mechanics and stop only for genuine blockers
+  ([the list](#genuine-blockers)): asking about a solvable problem wastes
+  the user's time, and guessing past a blocker does damage.
 - When stopping, never hide the problem by skipping, narrowing or forcing a
   step, because the user decides what to do next from what actually failed.
 
 ## Procedure
 1. When a step surprises, read the module that owns the step before
    diagnosing anything.
-2. Decide whether the problem is mechanics or a blocker, using the list of
-   blockers below.
-3. Mechanics: solve it and carry on. Populating a test VM, a shell quirk, a
+2. Mechanics: solve it and carry on. Populating a test VM, a shell quirk, a
    tool flag and a stale build artifact are all mechanics.
-4. Blocker: stop and report the step that failed, the exact state it left
+3. Blocker: stop and report the step that failed, the exact state it left
    behind, what is known and what is unknown, and two or three options.
    Keep any workaround out of the question.
 

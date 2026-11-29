@@ -1,11 +1,6 @@
 # Kernel code idioms
 
-- **Load when:** writing, changing or reviewing kernel C code, including
-  restructuring branches, changing a function signature, adding a WARN or a
-  defensive check, sharing data between CPUs without a lock, counting the
-  users of a static key, using scoped guards with RCU, iterating the bits
-  of a u64, embedding a struct that ends in a flexible array, organizing
-  headers, or relying on CPU hotplug state around suspend and hibernation.
+- **Load when:** writing, changing or reviewing kernel C code.
 - **Parameters:** none
 - **Depends on:** [core/git-safety](../core/git-safety.md),
   [review/patchset-review](../review/patchset-review.md),
@@ -16,49 +11,25 @@ Facts about kernel APIs and code patterns that are easy to get wrong, and
 the checks a code change gets before it is committed.
 
 ## Always-on rules
-- Work out the diff a code change should produce before editing, and before
-  committing check that every hunk serves the change: no moved or reordered
-  code, no brace changes on lines the change doesn't otherwise touch, no
-  dropped debug messages and no collateral edits, because reviewers have to
-  account for every hunk and an unrelated one hides in the history
-  ([details](#changing-code)).
-- Add a defensive check only for a concrete failure scenario, and flag
-  every deviation from a diff being ported, because a check for a case the
-  call path already rules out hides where validation happens, and a silent
-  deviation never gets reviewed ([details](#defensive-code-and-warns)).
-- A WARN that a legitimate path can reach is a bug, however rare the path.
-  Fix it in the change that makes it reachable, because a WARN asserts an
-  invariant, and one that fires on a valid path reports a bug that isn't
-  there ([details](#defensive-code-and-warns)).
-- [GATE] Before adding a lockless fast path: the shared state is one word
-  unless the user approved the scheme as a design question, the writer
-  releases unless the reader is explicitly advisory, the reader acquires
-  or runs on the writer's CPU, and the access is marked for KCSAN and can't
-  tear, because READ_ONCE() and WRITE_ONCE() constrain only the compiler,
-  and an ordering argument across words that holds on x86 fails on weakly
-  ordered CPUs.
-- [GATE] Before committing a signature change: every call site and every
-  declaration was updated, in this commit and in each later commit of the
-  patchset, because a stale caller breaks the build of that commit and
-  bisection with it.
+- Every hunk of a code change serves the change: no moved or reordered
+  code, no brace changes on lines it doesn't otherwise touch, no dropped
+  debug messages and no collateral edits ([details](#changing-code)).
+- [GATE] Before adding a lockless fast path: an ordering argument that
+  holds on x86 fails on weakly ordered CPUs with no error
+  ([checklist](#before-adding-a-lockless-fast-path)).
 
 ## [GATE] Checklist
 ### Before adding a lockless fast path
-- [ ] The shared state is one word, such as a flag, a counter or a pointer
-      published under RCU. State that another CPU reads as more than one
-      word goes under a lock, unless the user approved a lockless scheme
-      for it as a design question ([one word](#lockless-is-for-one-word)).
+- [ ] The shared state is one word, or the user approved the scheme as a
+      design question ([one word](#lockless-is-for-one-word)).
 - [ ] The writer releases, with spin_unlock(), smp_store_release() or an
       equivalent, unless the reader is explicitly advisory.
 - [ ] The reader has a matching acquire or runs in program order on the
       writer's CPU.
-- [ ] KCSAN sees the access as intended. test_bit() and the atomic bitops
-      are already marked. An open-coded read needs READ_ONCE() or
-      data_race() ([lockless reads](#lockless-reads)).
-- [ ] The read can't tear. A u64 read tears on 32-bit, but a single-bit
-      test reads one half and doesn't. Confirm that the read doesn't need
-      several bits to be consistent.
+- [ ] KCSAN sees the access as intended, and the read can't tear or need
+      several bits to be consistent ([lockless reads](#lockless-reads)).
 
+## Checklist
 ### Before committing a signature change
 - [ ] `git grep -nw <name>` finds every call site, and each one matches the
       new signature.
@@ -66,7 +37,8 @@ the checks a code change gets before it is committed.
       in headers match the new signature.
 - [ ] When the change goes into an earlier commit of a patchset, every
       later commit that calls the function was updated and still applies
-      ([rebasing](../core/git-safety.md#rebasing-the-agents-own-patches)).
+      ([rebasing](../core/git-safety.md#rebasing-the-agents-own-patches)),
+      because a stale caller breaks that commit's build and bisection.
 
 ## Procedure
 ### Changing code
@@ -82,13 +54,12 @@ the checks a code change gets before it is committed.
    combination space that isn't trivial to the adversarial reviewers of
    [review/patchset-review](../review/patchset-review.md#running-a-milestone-review).
 4. Before committing, read the full diff. Every hunk is justified by the
-   change. Code is moved or reordered only when the user asked for it, and
-   braces change only where the change alters the number of statements.
+   change, because reviewers have to account for each one. Code is moved,
+   reordered or restructured only when the user asked for it, and braces
+   change only where the change alters the number of statements.
 
 ## Reference
 ### Scope of a change
-- When the user asks for a minimal change, it gets no restructuring, no
-  unrelated line removals and no drive-by refactors.
 - When finishing the user's incomplete edit, such as a rename made halfway,
   take the newest declarations and comments as the intended end state and
   the side with most uses as the unfinished one. Propagate toward the
@@ -114,11 +85,10 @@ the checks a code change gets before it is committed.
   return a safe default. If the input is a question with an answer, return
   the answer. Obviously bad input from a BPF program gets an error return,
   such as -EINVAL, and the subsystem's error report.
-- A WARN asserts an invariant, so a path that trips it without breaking the
-  invariant makes the WARN wrong. In review, a change that lets an existing
-  WARN fire on a legitimate path is a blocker to fix in the change, or the
-  WARN moves. It is never a question of whether guarding it is worth it,
-  and never weighed against how often the path runs.
+- A WARN that a legitimate path can reach is a bug, however rare the path.
+  A change that makes an existing WARN reachable that way fixes it or moves
+  the WARN in the same change. In review that is a blocker, never a
+  question of whether guarding it is worth it.
 
 ### Lockless reads
 Choose the marking of a read without a lock by what the read is for
@@ -155,7 +125,8 @@ atomically.
 - READ_ONCE() and WRITE_ONCE() constrain the compiler, not the CPU, as does
   C's volatile. A store order chosen so that a reader reading in reverse
   sees only safe combinations holds under x86's total store order and
-  breaks on arm64.
+  breaks on arm64: a statistics sampler built that way counted an interval
+  twice and credited one to the wrong slot there.
 - A lockless scheme beyond one word, an established primitive such as
   seqcount or u64_stats_sync included, is a design question for the user
   before any code. A scheme of its own also needs the release and acquire
@@ -189,10 +160,9 @@ atomically.
   the permission state, the check is authoritative under that lock, because
   a false positive there is a real hole. Ask first whether the check can
   run under the authoritative lock.
-- No `volatile` on kernel fields or variables
-  (Documentation/process/volatile-considered-harmful.rst). BPF programs
-  have their own rules in [subsys/bpf](../subsys/bpf.md#arenas) when it is
-  enabled.
+- The rule against `volatile` on shared fields, and what to use instead in
+  BPF programs, is in [subsys/bpf](../subsys/bpf.md#arenas) when that
+  module is enabled.
 
 ### Static keys counted per user
 A static key that turns on a hot path only while some user needs it counts
@@ -248,12 +218,12 @@ local_bh_disable() on PREEMPT_RT.
 
 ### Struct layout
 - Compilers accept a struct that ends in a flexible array as the last
-  member of another struct, but nothing reserves storage for its array.
-  TRAILING_OVERLAP() from include/linux/stddef.h embeds it with storage: it
-  expands to an anonymous union of the struct and named trailing members,
-  laid out from the flexible array's offset. Pair it with a static_assert()
-  on the offsets to catch layout drift, as crypto/asymmetric_keys/restrict.c
-  does:
+  member of another struct, but nothing reserves storage for its array, and
+  it can't sit anywhere but last. TRAILING_OVERLAP() from
+  include/linux/stddef.h embeds it with storage: an anonymous union of the
+  struct and named, typed trailing members laid out from the flexible
+  array's offset. Pair it with a static_assert() on the offsets to catch
+  layout drift, as crypto/asymmetric_keys/restrict.c does:
 
   ```c
   static struct {
@@ -265,35 +235,19 @@ local_bh_disable() on PREEMPT_RT.
   static_assert(offsetof(typeof(cakey), id.data) == offsetof(typeof(cakey), data));
   ```
 
-  `cakey.id` is a full struct asymmetric_key_id whose flexible array can be
-  used up to the 10 bytes `data` reserves. fs/ocfs2/xattr.c is another
-  user.
-- A union of the struct and a backing array, as in the holder below, only
-  reserves storage behind the struct. TRAILING_OVERLAP() also puts named,
-  typed members at the flexible array's offset, which the static_assert()
-  checks. A struct with a flexible array can't sit in the middle of another
-  struct, because the flexible array must come last, and no sizeof() trick
-  portably makes the compiler treat a flexible array as fixed size.
 - static_assert() over BUILD_BUG_ON() for struct layout. static_assert()
   works at file scope, so it sits next to the struct definition and the
   reviewer sees the invariant with the layout. BUILD_BUG_ON() works only
   inside a function. static_assert() fails when its expression is false,
   BUILD_BUG_ON() when its condition is true.
 - Never re-declare another type's layout to cast to it. Embed the real type
-  in a union with a backing array, accessed as `&holder.x` and guarded by a
-  size assert, put the union under `#ifdef __BPF__` when the real type
-  isn't visible on both sides, or hold a pointer to a separately allocated
-  object:
-
-  ```c
-  struct foo_holder {
-          union {
-                  struct foo x;
-                  u64 words[FOO_NR_WORDS];
-          };
-  };
-  static_assert(sizeof(struct foo_holder) == struct_size_t(struct foo, ents, FOO_NR_ENTS));
-  ```
+  in a union with a backing array, `union { struct foo x; u64
+  words[FOO_NR_WORDS]; }`, accessed as `&holder.x` and guarded by a
+  static_assert() of the holder's size against `struct_size_t(struct foo,
+  ents, FOO_NR_ENTS)`. Put the union under `#ifdef __BPF__` when the real
+  type isn't visible on both sides, or hold a pointer to a separately
+  allocated object. Such a union only reserves storage and gives the
+  trailing members no names or types.
 
 ### Compilation units and headers
 - kernel/sched/build_policy.c and build_utility.c include several .c files
@@ -365,33 +319,3 @@ cycle exclude each other (kernel/cpu.c, kernel/power/suspend.c):
   doesn't disable hotplug at all.
 - Suspend-to-idle takes no CPU down: suspend_enter() runs s2idle_loop()
   before the point where the secondary CPUs would go down.
-
-## Pitfalls
-- A port of a contributor's change translated one of two changes on a call
-  and went out without a flag. Diff the original text against the port and
-  flag every deviation.
-- A patch dropped one condition from the test in front of a WARN, which let
-  the WARN fire on a valid path, and the draft review reply asked whether
-  guarding it was worth it. A WARN reachable from a legitimate path is a
-  blocker, fixed in the change.
-- A statistics handler wrote a timestamp, a slot and a counter as
-  WRITE_ONCE() stores, and a userspace sampler read them in reverse order
-  so that a sample straddling an update would under-count rather than
-  over-count. The argument held only under x86's store order. On arm64 both
-  excluded cases came back: the interval counted twice, and the interval
-  credited to the wrong slot. The fix was a lock around the pair and the
-  charge, and a step that closes open intervals before each sample so that
-  the sampler reads cumulative counters only.
-- The first build of a static-key count undercounted on every rejected
-  attach, and no test caught it until a whole chain of notifications went
-  dark. Pair the count on state the disable path can see, and test an
-  enable failure ([static keys](#static-keys-counted-per-user)).
-- A file split built only because the combined unit included the original
-  file first, and a reviewer found the new file failing in clangd. List
-  the symbols moved code uses, as
-  [compilation units](#compilation-units-and-headers) says.
-
-## Customization
-- An overlay can add a subsystem's idioms, its error report for bad BPF
-  input, the files its tree combines into one unit with their header order,
-  and examples from the user's own trees.

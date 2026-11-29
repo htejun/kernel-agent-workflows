@@ -4,9 +4,7 @@
   deciding how to split a code change into patches.
 - **Parameters:** none
 - **Depends on:** [code/kernel-idioms](../code/kernel-idioms.md),
-  [patches/comments-kerneldoc](../patches/comments-kerneldoc.md),
-  [patches/line-widths](../patches/line-widths.md),
-  [style/voice](../style/voice.md)
+  [patches/comments-kerneldoc](../patches/comments-kerneldoc.md)
 
 One developer's C style: larger functions, static-key checks inside the
 function, scoped guards, declarations in a fixed order, names derived from
@@ -15,29 +13,19 @@ what they touch, and short comments. It adds to
 [patches/comments-kerneldoc](../patches/comments-kerneldoc.md#reference),
 and wins where they differ.
 
-## Always-on rules
-- Keep logic in larger functions. A new helper needs two or more callers, a
-  contract of its own or a config-stub boundary, because a chain of
-  single-caller helpers makes the reader jump around to follow one story
-  ([details](#functions)).
-- Settle where a mechanism lives, which static key switches its hot path
-  and what its names are before the first draft, because each of them
-  moved during review costs another round
-  ([details](#home-static-key-and-names)).
-
 ## Procedure
 ### Before showing a code change
 1. Fold every new helper that has one caller and no contract of its own
    into its caller ([Functions](#functions)).
 2. Check the added lines for loop variables declared in the `for`
-   statement:
+   statement ([Declarations](#declarations)):
 
    ```
    git diff | grep -E '^\+.*for \((int|u32|s32|long|unsigned) [a-z_]+ = '
    ```
 
 3. Compare the order of the declarations added to each header with the
-   order of their definitions in the .c file ([Declarations](#declarations)).
+   order of their definitions in the .c file.
 4. List the comment lines the change removes. Each removal must be forced
    by a change in meaning
    ([patches/comments-kerneldoc](../patches/comments-kerneldoc.md#comments-across-a-patchset)):
@@ -46,21 +34,21 @@ and wins where they differ.
    git diff | grep -E '^-.* \* '
    ```
 
-5. Go over every comment the change adds against [Comments](#comments).
-   Shorten each one of four lines or more, or justify its length.
+5. Go over every comment the change adds against [Comments](#comments),
+   and shorten each long one or justify its length.
 
 ## Reference
 ### Functions
 - Larger functions: one function that tells the complete story, such as a
   timer callback that accrues, admits, escalates and rearms in one body, is
-  easier to follow than a chain of five-line helpers. Before adding a
-  helper, count its callers. One caller and no concrete prospect of reuse
-  means inline it. A helper earns its place with two or more callers, a
-  contract that stands apart, or a config-stub boundary. Length alone
-  never justifies a split: a long linear sequence of stages reads fine in
-  one body, and a review of a decomposition judges whether the pieces have
-  callers or contracts of their own, not how long the original was. A
-  single-caller computation goes right above its one use.
+  easier to follow than a chain of five-line helpers, which makes the
+  reader jump around. A helper earns its place with two or more callers, a
+  contract that stands apart, or a config-stub boundary. One caller and no
+  concrete prospect of reuse means inline it. Length alone never justifies
+  a split: a long linear sequence of stages reads fine in one body, and a
+  review of a decomposition judges whether the pieces have callers or
+  contracts of their own, not how long the original was. A single-caller
+  computation goes right above its one use.
 - A guard against state that can go stale goes at the structural
   boundaries where the staleness can arise, such as after each phase that
   can drop the lock, and at the handoff of the value, not after every
@@ -158,8 +146,9 @@ and wins where they differ.
   never "to set up a later patch".
 
 ### Home, static key and names
-Each of these, moved during review, costs a round. Settle them before the
-first draft:
+Settle where a mechanism lives, which static key switches its hot path and
+what its names are before the first draft, because each of them moved
+during review costs another round:
 - Home: a mechanism that exists only under a config option lives in that
   option's file or `#ifdef` block. Its prototypes sit under the `#ifdef` in
   its header with one-line stubs in the `#else` block
@@ -250,18 +239,17 @@ first draft:
   changes them.
 
 ### Comments
-These add to
-[patches/comments-kerneldoc](../patches/comments-kerneldoc.md#reference).
+[patches/comments-kerneldoc](../patches/comments-kerneldoc.md#reference)
+owns what a comment says and where, barrier and race comments included,
+and [style/voice](../style/voice.md#fact-rule-instruction) the shape of a
+comment at a check or a write. This preset adds:
 - A single-line comment starts lowercase and has no trailing period:
   `/* serialize against unlinking */`. A multi-line comment is full
   sentences with capitals and periods.
-- A comment of four or more lines is a smell. Shorten it, or justify the
+- Comments are short. A long one is a smell: shorten it, or justify the
   length.
 - A reader who has to ask what a sentence means has found a sentence to
   delete.
-- At a check or a write, a comment takes the shape of
-  [style/voice](../style/voice.md#fact-rule-instruction), which also rules
-  out the derivation and the adversarial scenario.
 - Leave out, in addition to what
   [patches/comments-kerneldoc](../patches/comments-kerneldoc.md#what-stays-out)
   lists:
@@ -284,21 +272,6 @@ These add to
   After:  Validate @buf against the arena and snapshot @off and @len. The
           snapshot pins the values used for sizing, because BPF can change
           the header at any time.
-  ```
-
-- A barrier or race comment follows
-  [patches/comments-kerneldoc](../patches/comments-kerneldoc.md#where-to-say-it).
-  An example from kernel/sched/ext/sub.c:
-
-  ```
-  /*
-   * An in-flight scx_process_sync_ecaps() batch may still hold the node
-   * privately across dispatch-induced rq unlocks, reading as on-list.
-   *
-   * Because a bypassing sched gets no op call, init_llist_node() and all
-   * @pcpu accesses share one contiguous lock hold, off-list under the rq
-   * lock means @pcpu won't be accessed again.
-   */
   ```
 
 - A lockless permission check is justified in two parts: false positives
@@ -330,13 +303,7 @@ These add to
   does too much. An unavoidable wrap aligns under the first word of the
   description.
 
-## Pitfalls
-- A patch that added a notification for an operation took several review
-  rounds, each moving something that could have been right from the start:
-  its file, its static key, its names and its comment wording. Settle them
-  before the first draft.
-
 ## Customization
 - An overlay names the trees the preset applies to, the subsystem's key,
-  counter and helper name patterns, the files that hold a mechanism that
-  exists only under a config option, and examples from the user's own trees.
+  counter and helper name patterns, and the files that hold a mechanism
+  that exists only under a config option.

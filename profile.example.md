@@ -72,7 +72,7 @@ Parameters of modules you don't enable can stay unset even when required.
 - `$MAIL_AUDIT`: default `$KAW_DIR/tools/mail-audit`. Used by the mailbox/
   modules. The command that checks a mail file before it is sent.
 - `$SENT_LOG`: default none. Recorded by
-  [mailbox/sent-log](mailbox/sent-log.md) and read when posting a new
+  [mailbox/mail-send](mailbox/mail-send.md) and read when posting a new
   version. A file where posted patchsets and pull requests are recorded.
 - `$SUBJECT_STYLE`: default `cover`. How patch subjects carry the version
   and the target. `cover` puts the version and the target tree and branch

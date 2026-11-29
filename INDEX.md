@@ -24,25 +24,19 @@ How the agent reasons, how much it validates, when it asks, how it waits and how
 it handles risky operations.
 
 - [core/evidence-discipline](core/evidence-discipline.md): diagnosing a failure,
-  stating a cause, making a claim about code, data or a past event, or making a
-  performance design choice.
-- [core/git-safety](core/git-safety.md): committing or amending, adding files to
-  the index, rebasing, resetting or force-pushing a branch, overwriting a tag or
-  a branch, pulling or merging, switching branches with local changes, adding
-  remotes or upstream tracking, or when a git merge, rebase, cherry-pick or am
-  stops on a conflict.
-- [core/overlays](core/overlays.md): the user states a new rule, corrects the
-  agent, says "remember", or asks to review the overlays or flush them into this
-  repository.
+  stating a cause, or making a performance design choice.
+- [core/git-safety](core/git-safety.md): committing, staging, rewriting or
+  force-pushing a branch, pulling, changing remotes, or a git operation stops on
+  a conflict.
+- [core/overlays](core/overlays.md): the user states a rule, corrects the agent
+  or says "remember", or the overlays are reviewed, flushed or rebased.
 - [core/publishing](core/publishing.md): about to publish anything others can
-  see: send mail, push to a remote others can read, post on GitHub, create a
-  release or upload a package.
-- [core/safe-operations](core/safe-operations.md): running commands that delete,
-  overwrite or force anything, working across several repositories, running
-  commands as root, writing working files, or touching a publication tree.
-- [core/stop-and-ask](core/stop-and-ask.md): a step fails, surprises, or needs a
-  choice, and the agent must decide whether to solve the problem or to ask the
-  user.
+  see: send mail, push, post on GitHub, create a release or upload a package.
+- [core/safe-operations](core/safe-operations.md): deleting, overwriting or
+  forcing anything, running commands as root, working across repositories,
+  writing working files, or touching a publication tree.
+- [core/stop-and-ask](core/stop-and-ask.md): a step fails, surprises or needs a
+  choice.
 - [core/validation-scope](core/validation-scope.md): planning or running tests,
   reviews or measurements, or deciding when verification is enough.
 - [core/waits-and-long-ops](core/waits-and-long-ops.md): starting or waiting on
@@ -55,13 +49,13 @@ Patch descriptions, code comments, cover letters, tags and line widths.
 
 - [patches/comments-kerneldoc](patches/comments-kerneldoc.md): writing, revising
   or reviewing code comments or kerneldoc in a patch.
-- [patches/commit-tags](patches/commit-tags.md): writing or checking the tag
-  block of a commit, choosing the commit a Fixes: tag names, deciding on a
-  stable Cc, crediting people in tags, or referring to a commit in prose.
-- [patches/cover-letters](patches/cover-letters.md): writing or revising the
-  cover letter of a patchset, including the changelog of a new version.
+- [patches/commit-tags](patches/commit-tags.md): writing or checking a commit's
+  tags, choosing a Fixes: commit, deciding on a stable Cc, or referring to a
+  commit in prose.
+- [patches/cover-letters](patches/cover-letters.md): writing or revising a
+  patchset's cover letter or its version changelog.
 - [patches/line-widths](patches/line-widths.md): writing or editing patch
-  descriptions, code comments or code, or auditing widths before a commit or a
+  descriptions, comments or code, or auditing widths before a commit or a
   posting.
 - [patches/patch-descriptions](patches/patch-descriptions.md): writing, revising
   or reviewing a commit message or patch description, including its subject
@@ -72,149 +66,108 @@ Patch descriptions, code comments, cover letters, tags and line widths.
 checkpatch, build checks, patchset review and formal model checks.
 
 - [review/checkpatch](review/checkpatch.md): running scripts/checkpatch.pl on
-  patches before posting them, or deciding what to do about a checkpatch
-  warning.
+  patches, or deciding what to do about a checkpatch warning.
 - [review/formal-model-check](review/formal-model-check.md): `$FORMAL_MODEL` is
-  `on` and a patchset adds or changes a protocol in which two or more concurrent
-  contexts coordinate through shared state, or the user asks for a TLA+ model, a
-  model-checking run with tla-mctj or TLC, or a herd7 litmus test.
+  `on` and a patchset adds or changes a protocol in which concurrent contexts
+  coordinate through shared state, or the user asks for a TLA+ model or a herd7
+  litmus test.
 - [review/kernel-build](review/kernel-build.md): building a kernel, in-tree
-  tools or selftests to check a change, setting up the .config of a new
-  worktree, or deciding whether a change needs a build.
-- [review/patchset-review](review/patchset-review.md): a coherent batch of
-  patches is ready for broader testing or for posting, the user asks for a
-  review of a patch, a commit or a patchset, or review findings need verifying
-  and fixing.
+  tools or selftests, or setting up the .config of a new worktree.
+- [review/patchset-review](review/patchset-review.md): a batch of patches is
+  ready for broader testing or for posting, the user asks for a review, or
+  review findings need verifying and fixing.
 
 ## Mail
 
 Reading threads from the public archives, composing and threading mail, and
 writing replies.
 
-- [mail/lore-thread](mail/lore-thread.md): reading the reviews, feedback or
-  replies on a posting, fetching a patchset or a thread from lore, or looking
-  for a message on a mailing list.
+- [mail/lore-thread](mail/lore-thread.md): reading the replies to a posting, or
+  fetching a patchset or a thread from lore.
 - [mail/mail-compose](mail/mail-compose.md): building the files and the send
-  command for any mail, such as a patch, a patchset, a reply, an acknowledgment
-  or a pull request, whether the agent or the user sends it.
+  command for any mail, whether the agent or the user sends it.
 - [mail/mail-replies](mail/mail-replies.md): drafting any mail or public comment
-  under the user's name: a reply on a mailing list, a review reply to a
-  contributor, an acknowledgment of applied patches, a review ack, or a review
-  marked as AI-generated.
-- [mail/setup](mail/setup.md): the user has no setup for reading threads from
-  lore or for composing patch mail, asks how to set one up, or a step needs b4,
-  lei or git send-email and it is missing.
+  under the user's name.
+- [mail/setup](mail/setup.md): setting up b4, lei or git send-email, or a step
+  needs one of them and it is missing.
 - [mail/thread-roots](mail/thread-roots.md): choosing what an outgoing mail
-  threads under: a new version of a patchset, a patch re-posted from a series, a
-  single patch, an acknowledgment, a review reply, or a reply to an automated
-  report.
+  threads under.
 
 ## Mailbox
 
-Access to the user's own mail account: sending mail, the sent log and reading
-the inbox. Opt-in.
+Access to the user's own mail account: sending mail, recording what was sent and
+reading the inbox. Opt-in.
 
-- [mailbox/inbox](mailbox/inbox.md): reading the user's own mailbox: listing or
-  summarizing new mail, finding the replies to a posting there, or taking a
-  patch from it.
+- [mailbox/inbox](mailbox/inbox.md): reading the user's own mailbox.
 - [mailbox/mail-send](mailbox/mail-send.md): sending mail from the user's
-  account: a patch, a patchset, a reply, an acknowledgment or a pull request.
-- [mailbox/send-setup](mailbox/send-setup.md): the user has no setup for sending
-  mail from their account, asks how to set one up, or
-  [mailbox/mail-send](mailbox/mail-send.md) needs a tool that is missing.
-- [mailbox/sent-log](mailbox/sent-log.md): a patch, a patchset or a pull request
-  was just posted, or a task needs the Message-ID, base or version history of an
-  earlier posting.
+  account, or recording or looking up a posting in `$SENT_LOG`.
+- [mailbox/send-setup](mailbox/send-setup.md): setting up mail sending from the
+  user's account, or [mailbox/mail-send](mailbox/mail-send.md) needs a tool that
+  is missing.
 
 ## Submitting work
 
 Posting patches and patchsets, new versions, dependencies and GitHub pull
 requests.
 
-- [submit/dependent-patchsets](submit/dependent-patchsets.md): posting a patch
-  or patchset that needs another one not yet in the target branch, posting a new
-  version of one, or deciding which branch pending patches go on.
-- [submit/github-pr](submit/github-pr.md): opening or updating a GitHub pull
-  request, writing its title and body, or commenting on, reviewing or approving
-  one.
+- [submit/github-pr](submit/github-pr.md): opening, updating, commenting on or
+  reviewing a GitHub pull request.
 - [submit/patchset-posting](submit/patchset-posting.md): preparing or posting a
-  patchset or a new version of one, including RFC and resend postings, or
-  collecting review tags from a previous posting.
-- [submit/single-patch](submit/single-patch.md): posting one patch on its own,
-  re-posting one patch of a posted patchset as a reply, or posting a patch that
-  a tree has already applied.
+  patch or patchset, or collecting review tags from an earlier posting.
 
 ## Maintaining a tree
 
-Branch model, applying patches, git safety, merges and pull requests.
+Branch model, applying patches, merges and pull requests.
 
 - [maintain/apply-patches](maintain/apply-patches.md): the user asks to apply
-  posted patches, one patch or a patchset from a mailing list or the user's
-  inbox, to a tree they maintain, including the for-next merge, the push and the
-  acknowledgment that follow.
-- [maintain/branch-model](maintain/branch-model.md): choosing the branch a patch
-  or change goes to, working out the current release cycle or rc, naming a devel
-  or fixes branch, or checking maintained trees for fixes not yet sent to
-  mainline.
-- [maintain/merges](maintain/merges.md): a merge between branches is about to be
-  made or committed, a merge into for-next conflicts, or a merge commit message
-  needs writing, including one for a back-merge.
+  posted patches to a tree they maintain, through the for-next merge, the push
+  and the acknowledgment.
+- [maintain/branch-model](maintain/branch-model.md): choosing the branch a
+  change goes to, working out the release cycle, or checking maintained trees
+  for unsent fixes.
+- [maintain/merges](maintain/merges.md): making or committing a merge between
+  branches, or writing a merge commit message.
 - [maintain/pull-request](maintain/pull-request.md): preparing or sending a pull
-  request from a tree the user maintains to mainline, for fixes during the rc
-  cycle or for the merge window, for one tree or several at once.
+  request from a tree the user maintains to mainline.
 
 ## Testing
 
 Machine access, test result layout, remote test machines, VMs and performance
 comparisons.
 
-- [test/machine-access](test/machine-access.md): setting up a test machine or VM
-  for the agent, adding one to `$MACHINES`, or reaching one for a shell, console
-  capture, power control, SysRq, crash dumps, shared files or booting a test
-  kernel.
+- [test/machine-access](test/machine-access.md): setting up a test machine or
+  VM, or reaching one for a shell, its console, power control, SysRq, crash
+  dumps, shared files or a test-kernel boot.
 - [test/perf-comparison](test/perf-comparison.md): comparing the performance of
-  two kernels, schedulers, builds or settings, measuring latency for a claim,
-  running an A/B or a before/after comparison, or generating and modulating load
-  with stress or stress-ng.
+  two kernels, builds or settings, measuring latency for a claim, or generating
+  load with stress or stress-ng.
 - [test/remote-testing](test/remote-testing.md): deploying a kernel to a test
-  machine or VM, rebooting or kexec'ing one, running tests on one, or analyzing
-  and reporting test results.
-- [test/test-layout](test/test-layout.md): writing or running a test script,
-  starting a test campaign, or deciding where the plans, research notes, test
-  scripts or test results of a piece of work go.
+  machine or VM, running tests on one, or judging and reporting the results.
+- [test/test-layout](test/test-layout.md): writing a test script, or deciding
+  where the plans, test scripts or test results of a piece of work go.
 - [test/vm-testing](test/vm-testing.md): launching, restarting or stopping a
-  QEMU or virtme-ng (vng) VM to test a kernel, building a kernel for vng,
-  getting fresh binaries into a VM, capturing a large console dump from a VM, or
-  testing suspend and resume in a VM.
+  QEMU or virtme-ng (vng) VM to test a kernel, or getting a new kernel and fresh
+  binaries into one.
 
 ## Debugging
 
 Crash analysis, bug report triage and event tracing.
 
-- [debug/bug-report-triage](debug/bug-report-triage.md): a task investigates a
-  reported kernel issue, such as a mailing-list bug report, a CI or bot finding,
-  a user complaint or a batch of AI-generated findings, even when nobody calls
-  it triage.
+- [debug/bug-report-triage](debug/bug-report-triage.md): investigating a
+  reported kernel issue: a bug report, a CI or bot finding, or a batch of
+  AI-generated findings.
 - [debug/crash-debugging](debug/crash-debugging.md): a test machine or VM hangs,
-  stalls or crashes, a crash dump is to be triggered, saved or analyzed with
-  drgn, a machine is to be power-reset, a hung VM's memory is to be dumped, or a
-  bug report is to be written about a crash.
-- [debug/event-tracing](debug/event-tracing.md): adding kprobes, bpftrace
-  scripts, debug probe stubs or an in-kernel trace ring to see what the kernel
-  does, including hunting a rare event in a high-rate stream where the history
-  before the event matters.
+  stalls or crashes, or a crash dump is to be triggered, saved or analyzed.
+- [debug/event-tracing](debug/event-tracing.md): instrumenting the kernel with
+  kprobes, bpftrace, probe stubs or an in-kernel trace ring, including to catch
+  a rare event with its history.
 
 ## Kernel code
 
 Kernel C idioms that are easy to get wrong.
 
 - [code/kernel-idioms](code/kernel-idioms.md): writing, changing or reviewing
-  kernel C code, including restructuring branches, changing a function
-  signature, adding a WARN or a defensive check, sharing data between CPUs
-  without a lock, counting the users of a static key, using scoped guards with
-  RCU, iterating the bits of a u64, embedding a struct that ends in a flexible
-  array, organizing headers, or relying on CPU hotplug state around suspend and
-  hibernation.
+  kernel C code.
 
 ## Style presets
 
@@ -223,33 +176,26 @@ Opinionated writing and coding style presets. Opt-in.
 - [style/coding-style](style/coding-style.md): writing, changing or reviewing C
   code or code comments, or deciding how to split a code change into patches.
 - [style/voice](style/voice.md): writing or revising any prose for the user or
-  under the user's name: a patch description, a code comment or kerneldoc, a
-  cover letter, a mail, a pull request body or comment, a plan or a doc, or a
-  reply in chat.
+  under the user's name, chat replies included.
 
 ## Quilt
 
 Managing patch stacks with quilt on top of git. Opt-in.
 
 - [quilt/quilt-on-git](quilt/quilt-on-git.md): `$PATCH_MGMT` is `quilt` and a
-  task creates, edits, refreshes, splits or reorders quilt patches, pushes or
-  pops the stack, commits the branch that holds it, or turns the patches into
-  git commits or mail for a review, a posting, a pull request or an apply.
+  task edits source or patches in a quilt-on-git tree, moves its stack, commits
+  its branch, or turns the patches into git commits or mail.
 
 ## Subsystems
 
 Subsystem-specific rules and testing. Opt-in.
 
 - [subsys/bpf](subsys/bpf.md): writing, reviewing or debugging BPF programs or
-  their userspace loaders, such as struct_ops programs, SEC("syscall") programs,
-  kptrs, arenas and BPF locks, or when a program fails to load, exceeds the
-  verifier's instruction or stack limit, or needs veristat.
-- [subsys/sched-ext](subsys/sched-ext.md): changing sched_ext in the kernel
-  (kernel/sched/ext, include/linux/sched/ext.h, tools/sched_ext and its
-  selftests) or a BPF scheduler in the scx repository, any other work in the scx
-  repository (header syncs, vmlinux.h updates, releases, dependency updates),
-  testing, tracing or debugging a sched_ext scheduler, or reviewing such a
-  change.
+  their userspace loaders, or when a program fails to load or exceeds a verifier
+  limit.
+- [subsys/sched-ext](subsys/sched-ext.md): changing or reviewing sched_ext in
+  the kernel or its tools, working in the scx repository, or testing, tracing or
+  debugging a sched_ext scheduler.
 
 ## Agent notes
 

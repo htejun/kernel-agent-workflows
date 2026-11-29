@@ -5,6 +5,31 @@ entry has a short heading naming the change, such as "New module
 review/checkpatch", and says what to do. To see the entries added since your
 last update, follow [Updating](INTEGRATION.md#updating).
 
+## Streamlined modules and fewer always-on rules
+
+Every module was shortened: each rule is stated once, general practice and
+tool primers are gone, and CORE.md keeps only the gates on actions that
+can't be undone or that reach other people, plus the rules that apply to
+work no module is loaded for. The other checklists are still in their
+modules, under "Checklist". Section headings moved, so check every overlay
+item that names a module section and rebase the overlays as
+[Updating](INTEGRATION.md#updating) describes.
+
+- The single-patch and dependent-patchsets modules of submit/ are now
+  sections of submit/patchset-posting. Move their overlays' items into the
+  patchset-posting overlay and drop the two names from `$MODULES` and
+  `$ALIASES`.
+- The sent-log module of mailbox/ is now a section of mailbox/mail-send.
+  Move its overlay's items into the mail-send overlay, drop the name from
+  `$MODULES`, and point an alias for it at mailbox/mail-send.
+- maintain/merges owns merges end to end, including the cross-side check
+  that core/git-safety held. Move overlay items about that check from the
+  git-safety overlay to the merges overlay.
+- Long reference material moved to files under ref/, which modules link
+  to: the trace ring and bpftrace templates of debug/event-tracing, and
+  the tla-mctj manual of review/formal-model-check. Overlay items about
+  them stay with the module's overlay.
+
 ## New parameter $MACHINE_LOCK
 
 test/remote-testing can arbitrate shared test machines with a per-machine

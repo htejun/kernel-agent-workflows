@@ -1,26 +1,17 @@
 # Thread roots
 
-- **Load when:** choosing what an outgoing mail threads under: a new version
-  of a patchset, a patch re-posted from a series, a single patch, an
-  acknowledgment, a review reply, or a reply to an automated report.
+- **Load when:** choosing what an outgoing mail threads under.
 - **Parameters:** `$SEND_TOKEN`
 - **Depends on:** [core/evidence-discipline](../core/evidence-discipline.md),
   [core/publishing](../core/publishing.md),
   [patches/cover-letters](../patches/cover-letters.md)
 
-## Always-on rules
-- [GATE] Before setting a mail's thread root: take the first matching case
-  of the precedence. A full patchset version starts a fresh thread, a patch
-  re-posted from a series replies to its own original, an acknowledgment
-  replies to the original posting, and a standalone patch that could go
-  under an existing discussion is the user's call, because a mail under the
-  wrong root is lost to the readers of its thread.
+A mail under the wrong root is lost to the readers of its thread.
 
-## [GATE] Checklist
+## Checklist
 ### Before setting a mail's thread root
 - [ ] The case is the first one in [the precedence](#procedure) that fits.
-- [ ] A case the user decides was asked and answered: before the files go
-      to the user, or in the readiness summary when the agent sends.
+- [ ] A case the user decides was asked and answered.
 - [ ] Every Message-ID in In-Reply-To and References was copied from the
       thread mbox or the sent copy, never written from memory
       ([core/evidence-discipline](../core/evidence-discipline.md#always-on-rules)).
@@ -39,8 +30,8 @@ Take the first case that fits.
    its own follow-ups. This is not a question either.
 3. A standalone single-patch version, or any patch that could plausibly go
    under an existing discussion, such as a reviewer's reply or a bug report
-   thread: the user decides. Ask "Thread as (a) a fresh top-level thread
-   [default] or (b) In-Reply-To <msgid>?" before handing the files to the
+   thread: the user decides between a fresh top-level thread, the default,
+   and a reply to the named Message-ID. Ask before handing the files to the
    user, or in the readiness summary when the agent sends
    ([core/publishing](../core/publishing.md#the-readiness-summary)), and
    wait for the answer. $SEND_TOKEN approves the send, not the threading

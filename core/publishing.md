@@ -1,39 +1,33 @@
 # Publishing
 
-- **Load when:** about to publish anything others can see: send mail, push
-  to a remote others can read, post on GitHub, create a release or upload
-  a package.
+- **Load when:** about to publish anything others can see: send mail, push,
+  post on GitHub, create a release or upload a package.
 - **Parameters:** `$SEND_TOKEN`
 - **Depends on:** [core/safe-operations](../core/safe-operations.md),
   [mail/mail-compose](../mail/mail-compose.md)
 
 ## Always-on rules
-- [GATE] Before publishing: everything is prepared, the readiness summary
-  showed the exact command, the user's most recent message contains
-  $SEND_TOKEN as a standalone word, and the command runs exactly as
-  presented, because what is published can't be recalled.
+- [GATE] Before publishing: what is published can't be recalled, so the
+  exact command is presented and runs only on $SEND_TOKEN
+  ([checklist](#before-publishing)).
 - A push to any remote others can read or that backs a pull request, the
   user's fork included, is publishing. The push of an instructed apply and
   the signed tag before a pull request don't wait for $SEND_TOKEN, because
   the instruction for those flows covers them.
 - "Post", "send", "ship", "go ahead", "do it", "yes" and "ok" mean prepare
   and wait, because only $SEND_TOKEN approves publishing.
-- Never run a publishing command expecting a permission prompt to stop it,
-  because running the command is the publishing and the harness may allow
-  the command without asking.
-- Finish every step but the publishing command before asking for
-  $SEND_TOKEN, because anything composed, pushed or assembled after the
-  approval was never approved.
+- Never run a publishing command expecting a permission prompt to stop it:
+  the harness may allow the command without asking.
 - The agent sends mail itself only when
   [mailbox/mail-send](../mailbox/mail-send.md) is enabled, and otherwise
   hands the user the files and the command
-  ([who sends mail](#who-sends-mail)), because sending from the user's
-  account is opt-in.
+  ([who sends mail](#who-sends-mail)).
 
 ## [GATE] Checklist
 ### Before publishing
 - [ ] Every step except the publishing command is done: files complete,
-      tags signed and pushed, request-pull output in the mail.
+      tags signed and pushed, request-pull output in the mail. Anything
+      composed, pushed or assembled after the approval was never approved.
 - [ ] The readiness summary was presented with the complete files
       ([The readiness summary](#the-readiness-summary)).
 - [ ] The user's most recent message, re-read just now, contains
@@ -50,11 +44,9 @@
    module that owns it, such as [mail/mail-compose](../mail/mail-compose.md)
    for mail, and [mailbox/mail-send](../mailbox/mail-send.md) when it is
    enabled.
-2. Present the readiness summary alongside the complete files.
-3. Wait. Before running the command, re-read the user's most recent
-   message for $SEND_TOKEN.
-4. Run the presented command once, character for character.
-5. Check the result the way the owning module says, and inspect the
+2. Present the readiness summary alongside the complete files, and wait.
+3. Run the presented command once.
+4. Check the result the way the owning module says, and inspect the
    resulting state instead of running the command again
    ([core/safe-operations](../core/safe-operations.md#always-on-rules)).
 
@@ -67,7 +59,8 @@
 - Publishing a package, such as `cargo publish`, and web hooks.
 - A push to any remote others can read or that backs a pull request, the
   user's fork included: a release tag, a new branch, an update or a
-  force-push. The pushes that don't wait belong to
+  force-push, including one that fixes a pull request branch after a CI
+  failure. The pushes that don't wait belong to
   [maintain/apply-patches](../maintain/apply-patches.md#applying) and
   [maintain/pull-request](../maintain/pull-request.md#creating-and-sending).
 - Anything else publicly visible or indexable. A draft shown to the user
@@ -81,14 +74,15 @@
   built as [mail/mail-compose](../mail/mail-compose.md) describes, and the
   user sends them. The gate here doesn't apply to a send the user makes.
 - After the user sends, take the Message-ID of the posting from the user or
-  from lore, never from memory.
+  the user's sent copy, and from lore only once the message shows there.
+  Never reconstruct it.
 
 ### The readiness summary
-Present it alongside the complete files. It states what goes where, the
-details the owning module lists, and the exact shell command: absolute
-paths, every option, every file named, no `...` and no globs. For a
-force-push, it states the old and the new tip of the branch. $SEND_TOKEN
-approves that command string, not the prose around it.
+It states what goes where, the details the owning module lists, and the
+exact shell command: absolute paths, every option, every file named, no
+`...` and no globs. For a force-push, it states the old and the new tip of
+the branch. $SEND_TOKEN approves that command string, not the prose around
+it.
 
 ### Second-factor tokens
 - Some services, such as a git server that wants a second factor for
@@ -104,10 +98,6 @@ approves that command string, not the prose around it.
   published is never published again.
 
 ## Pitfalls
-- An acknowledgment went out with no approval: the agent ran the send
-  expecting a permission prompt to stop it, and the prompt allowed it.
-- Pull request branches were force-pushed after a CI failure report,
-  without asking.
 - A push was reported as the agent's own success when a hook had refused
   both of its attempts and the user had pushed by hand. The remote-tracking
   reflog's "update by push" entry doesn't say whose push it was. Read the
@@ -116,7 +106,6 @@ approves that command string, not the prose around it.
   ask the user before reporting it.
 
 ## Customization
-- `$SEND_TOKEN` sets the approval word.
 - An overlay records the user's remotes, the user's own trees whose pushes
   belong to other flows, and how the user's services validate a
   second-factor token.

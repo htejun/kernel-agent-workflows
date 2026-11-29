@@ -1,9 +1,6 @@
 # Mail replies
 
-- **Load when:** drafting any mail or public comment under the user's name:
-  a reply on a mailing list, a review reply to a contributor, an
-  acknowledgment of applied patches, a review ack, or a review marked as
-  AI-generated.
+- **Load when:** drafting any mail or public comment under the user's name.
 - **Parameters:** `$IDENTITY`
 - **Depends on:** [mail/mail-compose](../mail/mail-compose.md),
   [mail/thread-roots](../mail/thread-roots.md)
@@ -15,19 +12,18 @@ A finished draft becomes a mail file as
 ## Always-on rules
 - A draft under the user's name carries only points the user raised or
   confirmed, and stays neutral about the user's stance, because the mail
-  speaks for the user.
+  speaks for the user ([details](#drafts-under-the-users-name)).
 - Keep replies short: the point or the ask first, then only what supports
-  it, with no recap, offer or pleasantry, because every extra sentence
-  stands between the reader and the ask.
+  it, with no recap, offer or pleasantry ([details](#replies)).
 - Review replies to contributors ask and suggest instead of ordering, and
-  never ask for tests unless the user asks for that, because the
-  contributor owns the patch and the user decides what to ask of them.
+  ask for tests only when the user wants that
+  ([details](#review-replies-to-contributors)).
 
 ## Reference
 ### Replies
-- Lead with the technical point or the ask in one sentence. Show a code
-  snippet when that is the clearest way to say it. Length follows content.
-  When the user asks for a shorter version, cut padding, never the ask.
+- Lead with the technical point or the ask. Show a code snippet when that
+  is the clearest way to say it. Length follows content. When the user asks
+  for a shorter version, cut padding, never the ask.
 - One greeting line and one closing line, in the user's form, and nothing
   else ceremonial.
 - Leave out:
@@ -60,12 +56,6 @@ A finished draft becomes a mail file as
   stripped.
 - A tag in a reply, such as Tested-by or Acked-by, goes right after the text
   it rests on, never below a long reproducer or log, where it gets missed.
-- A draft in another language is written natively in that language, not
-  translated point by point from the user's English.
-- Leave out standards or portability objections that have no concrete
-  consequence for the implementation and interface under review. For
-  example code, documenting its capacity limits can be enough. Keep review
-  requests proportional to the purpose of the code.
 
 ### Technical replies on mailing lists
 - Quote inline with `> ` and answer after each quoted block. Put
@@ -81,6 +71,12 @@ A finished draft becomes a mail file as
   valid bits?", "Can you add a blank line between the paragraphs?", "Just
   noting the version it was added in is enough." Never a bare imperative
   tail such as "Drop the rest." Soften the tone, not the technical point.
+- Never ask for tests unless the user asks for that, because the user
+  decides what to ask of a contributor.
+- Leave out standards or portability objections that have no concrete
+  consequence for the implementation and interface under review. For
+  example code, documenting its capacity limits can be enough. Keep review
+  requests proportional to the purpose of the code.
 - When a contributor's description misstates prior behavior but the intent
   is clear, such as "previously silently ignored" meaning that no error was
   raised, don't push back on it.
@@ -103,9 +99,9 @@ A finished draft becomes a mail file as
   patch, no closing question that names their mistake, and no closing
   paragraph that judges their work. When the user wants a review to push for
   better quality, the inline points carry that.
-- A bug found in existing code while vetting a patch is pointed out as a
-  separate issue in a few sentences. Never fold it into the patch as a
-  requested change, and propose no fix unless the user gives one.
+- A bug found in existing code while vetting a patch is pointed out
+  briefly, as a separate issue. Never fold it into the patch as a requested
+  change, and propose no fix unless the user gives one.
 
 ### Stance toward other maintainers
 - A claim about code the user doesn't maintain that rests on reading, not on
@@ -189,9 +185,7 @@ A finished draft becomes a mail file as
   [mail/thread-roots](../mail/thread-roots.md#procedure) describes.
 - An issue noted for a follow-up is one line that names the gap, with no
   trigger sequence, no prescribed fix and no request to send patches. Keep
-  the list to a few items.
-- An answer to a reviewer's question states the user's answer in the user's
-  terms, without restating the question's premise or adding qualifiers.
+  the list short.
 - Write narrative only for a concrete addition, such as a real follow-up
   bug, a tag change or a new version.
 - No second-person reference to a reviewer's reply, such as "with your
@@ -243,6 +237,10 @@ A finished draft becomes a mail file as
   the user didn't give. When the user calls duplicated code brittle, the
   draft says brittle, not that the copy will go stale when the original
   changes, because the user may not expect the original to change.
+- An answer to a reviewer's question states the user's answer in the user's
+  terms, without restating the question's premise or adding qualifiers.
+- A draft in another language is written natively in that language, not
+  translated point by point from the user's English.
 - When the user's edits narrow a reply, keep that scope in later drafts.
   Don't bring back removed findings about companion patches or nearby API
   policy unless asked.
