@@ -1,9 +1,8 @@
 # BPF programs
 
 - **Load when:** writing, reviewing or debugging BPF programs or their
-  userspace loaders, such as struct_ops programs, SEC("syscall") programs,
-  kptrs, arenas and BPF locks, or when a program fails to load, exceeds the
-  verifier's instruction or stack limit, or needs veristat.
+  userspace loaders, or when a program fails to load or exceeds a verifier
+  limit.
 - **Parameters:** `$SCRATCH`
 - **Depends on:** [review/kernel-build](../review/kernel-build.md),
   [test/remote-testing](../test/remote-testing.md),
@@ -17,23 +16,18 @@ on.
 ## Always-on rules
 - Judge a change to a BPF program's verifier cost, its instruction count or
   its stack size, only by loading the real object on the target kernel
-  with the loader's settings, never from the source or a standalone
-  reproduction, because state pruning and load-time constants decide the
-  cost, and those proxies have mispredicted it repeatedly.
-- [GATE] Before deploying BPF changes to a test machine: the BPF tools and
-  programs were rebuilt clean after the kernel, the build and console gates
-  passed, and the verifier log of any failed load was read, because stale
-  generated headers and skeletons fail in code the change never touched.
+  with the loader's settings, because state pruning and load-time constants
+  decide the cost and the source or a standalone reproduction mispredicts
+  it.
 
-## [GATE] Checklist
+## Checklist
 ### Before deploying BPF changes to a test machine
-- [ ] The kernel and every tool the change touches passed the gate in
-      [review/kernel-build](../review/kernel-build.md#before-testing-posting-or-pushing-a-code-change).
-- [ ] The BPF tools and programs were rebuilt clean after the kernel. This
-      adds a case to the clean builds of
-      [review/kernel-build](../review/kernel-build.md#procedure) step 8,
-      because of
-      [stale BPF tool builds](../review/kernel-build.md#stale-bpf-tool-builds).
+- [ ] The kernel and every tool the change touches were built as
+      [review/kernel-build](../review/kernel-build.md) requires.
+- [ ] The BPF tools and programs were rebuilt clean after the kernel,
+      because stale generated headers and skeletons fail in code the change
+      never touched
+      ([review/kernel-build](../review/kernel-build.md#stale-bpf-tool-builds)).
 - [ ] The console monitor is capturing, as
       [test/remote-testing](../test/remote-testing.md#before-a-kexec-reboot-power-cycle-or-kernel-deploy)
       requires.
@@ -42,8 +36,9 @@ on.
 
 ## Procedure
 ### Debugging a failed load
-1. Read the verifier log before anything else. The verifier rejects a
-   program with EACCES or EINVAL. Its EPERMs come from capability checks.
+1. The verifier rejects a program with EACCES or EINVAL, or with E2BIG
+   when it exceeds a size limit such as the instruction budget. Its EPERMs
+   come from capability checks.
 2. Get the whole log. A loader's printed log can be cut short, and level 1
    shows only the path that failed. Give the failing program its own
    buffer with `bpf_program__set_log_buf()` at level 2 and write the buffer
@@ -64,8 +59,8 @@ on.
      associated arena": [arenas](#arenas).
    - "combined stack size of N calls is X. Too large":
      [fixing a stack size error](#fixing-a-stack-size-error).
-   - "BPF program is too large. Processed N insn": [the instruction
-     budget](#finding-where-the-instruction-budget-goes).
+   - E2BIG with "BPF program is too large. Processed N insn": [the
+     instruction budget](#finding-where-the-instruction-budget-goes).
    - EINVAL when a SEC("syscall") program runs, not when it loads: the
      context buffer is too small or too large
      ([syscall programs](#syscall-programs)).
@@ -103,21 +98,28 @@ on.
    "no state was recorded" from "the states differ".
 6. For cost per source line, use the `; <source> @ file.c:NNN` annotations
    of the level 2 log, or veristat `-S N` for the N most frequent lines.
-7. Apply the fixes in [verifier complexity](#verifier-complexity) one at a
-   time and measure each.
+   The fixes are in [verifier complexity](#verifier-complexity). Measure
+   each on its own.
 
 ### Fixing a stack size error
 check_max_stack_depth() sums the deepest stack access of each subprogram
 along every call chain, each rounded up to 16 bytes with a JIT and 32
 without, against 512 bytes. The may_goto slot is added after the check and
-doesn't count.
+doesn't count. From v7.4, a JIT that reports bpf_jit_supports_large_stack(),
+as x86-64 and arm64 do, raises the budget to MAX_BPF_STACK_JIT, 2 KiB over
+a call chain, and 512 bytes remains the limit for interpreted programs and
+the other JITs. Check against the limit of the oldest kernel the program
+has to load on.
 
 Programs on a private stack are checked per frame instead: each subprogram
 frame of 64 bytes or more gets its own stack and fails alone, with "stack
 size of subprog N is X. Too large". Kprobe, tracepoint, perf event and raw
 tracepoint programs get one where the JIT supports it, and so do struct_ops
 programs that request one. sched_ext requests it for `ops.dispatch()` and
-`ops.sub_caps_updated()` when sub-schedulers are configured.
+`ops.sub_caps_updated()` when sub-schedulers are configured. On x86-64, a
+subprogram that takes arguments on the stack never gets a private stack,
+because the JIT uses R9 for both the private stack's frame pointer and the
+sixth argument, so its frame counts toward the chain's total.
 
 1. Model the chains from the object before using a VM: run
    `llvm-objdump -dr --no-show-raw-insn`, take each function's deepest
@@ -168,9 +170,9 @@ programs that request one. sched_ext requests it for `ops.dispatch()` and
 ### Context pointers
 - Program types whose context accesses the verifier rewrites at load time,
   through a per-field offset table, need constant offsets from an
-  unmodified context pointer. A variable offset fails with "variable ctx
-  access var_off=... disallowed", and a pointer moved by a constant fails
-  with "dereference of modified ctx ptr ... disallowed".
+  unmodified context pointer. A variable offset and a pointer moved by a
+  constant each fail with its own error
+  ([debugging](#debugging-a-failed-load), step 3).
 - Since v7.1, SEC("syscall") programs may access their context at variable
   offsets up to U16_MAX (ae5ef001aa98 ("bpf: Support variable offsets for
   syscall PTR_TO_CTX")), and program types without the rewrite accept a
@@ -228,17 +230,21 @@ tools/testing/selftests/bpf/progs/arena_*.c.
   emits the cast.
 - A program that reaches arena memory only through pointers kept
   elsewhere, such as in task storage, must reference the arena map, or it
-  fails with "addr_space_cast insn can only be used in a program that has
-  an associated arena". `asm volatile("" :: "r"(&arena));` makes the
+  fails to load for lack of an associated arena
+  ([debugging](#debugging-a-failed-load), step 3).
+  `asm volatile("" :: "r"(&arena));` makes the
   reference. Put it in the shared lookup helper so that every caller gets
   it, as `QMAP_TOUCH_ARENA()` in tools/sched_ext/scx_qmap.bpf.c does.
-- Atomic instructions on arena memory need JIT support. x86-64 rejects
-  the fetch forms of AND, OR and XOR, such as `__sync_fetch_and_or()` with
-  its result used, and arm64 needs LSE atomics. The verifier reports
-  "BPF_ATOMIC stores into R<n> arena is not allowed". A word that needs one
-  of those operations goes in .bss on x86-64. Other atomics work on arena
-  memory, and scx's arena spinlock lives in the arena. A counter with one
-  writer can use a plain `++`.
+- Atomic instructions on arena memory need JIT support. Before v7.4,
+  x86-64 rejects the fetch forms of AND, OR and XOR, such as
+  `__sync_fetch_and_or()` with its result used, and arm64 needs LSE
+  atomics. The verifier reports "BPF_ATOMIC stores into R<n> arena is not
+  allowed". A word that needs one of those operations goes in .bss on
+  x86-64 when the program has to load on those kernels. d9efbaed7e61 ("bpf,
+  x86: Support fetching AND/OR/XOR atomics in arena") lifts the x86-64
+  restriction in v7.4. Other atomics work on arena memory, and scx's arena
+  spinlock lives in the arena. A counter with one writer can use a plain
+  `++`.
 - Never mark shared or arena fields `volatile`. It stops compiler caching
   but gives no atomicity or ordering. Use the compiler's atomic builtins:
   `__sync_fetch_and_add()` and `__atomic_load_n(..., __ATOMIC_RELAXED)`
@@ -257,12 +263,12 @@ tools/testing/selftests/bpf/progs/arena_*.c.
   keep it in a local variable and pass that variable to both the lock and
   the unlock. The verifier can't match two calls of the helper to the same
   lock.
-- Under a lock, a program may call only the list, rbtree and refcount
-  kfuncs, the number iterators, the arena and stream kfuncs, the lock
-  kfuncs themselves, and the helpers `bpf_spin_unlock()` and
-  `bpf_kptr_xchg()`. Since v7.3 (ed3b3093b624 ("bpf: Add KF_SPINLOCK_SAFE
-  flag for kfuncs under bpf_spin_lock")), the allowed kfuncs are the ones
-  flagged `KF_SPINLOCK_SAFE`.
+- Under a lock, a program may call only the kfuncs flagged
+  `KF_SPINLOCK_SAFE` and the helpers `bpf_spin_unlock()` and
+  `bpf_kptr_xchg()`. Anything else fails with "function calls are not
+  allowed while holding a lock". The flag is from v7.3 (ed3b3093b624 ("bpf:
+  Add KF_SPINLOCK_SAFE flag for kfuncs under bpf_spin_lock")), and earlier
+  kernels hard-code the allowed kfuncs in the verifier.
 - The verifier ties the IRQ state saved by `bpf_local_irq_save()` to the
   stack slot it was written to, so the restore must name that slot. A
   cleanup guard can't take the state from a constructor that returns by
@@ -331,17 +337,14 @@ tools/testing/selftests/bpf/progs/arena_*.c.
   uninitialized.
 
 ### veristat
-veristat loads an object's programs on the running kernel and reports the
-verifier's statistics.
-
 - Build it in tools/testing/selftests/bpf with `make veristat`. To run it
   on a test machine, copy the binary, any shared libbpf it links (check
   with `ldd`) and the object.
 - Use the linked object of a multi-file program. The separate `.bpf.o`
   files lack each other's symbols.
-- `const volatile` globals take their source defaults. `-G "var = value"`
-  overrides one, and the loader's values come from its rodata
-  ([budget](#finding-where-the-instruction-budget-goes)).
+- `-G "var = value"` overrides one `const volatile` global. The rest keep
+  their source defaults unless the loader's rodata is loaded
+  ([budget](#finding-where-the-instruction-budget-goes), step 2).
 - Pass `--log-size` with `-v` or `-S`. Without it, veristat probes for a
   log buffer of almost 1 GiB and allocates it, which crashes it in a small
   VM.
@@ -384,14 +387,6 @@ verifier's statistics.
   check already and show the pattern.
 
 ### BPF C notes
-- `bpf_map_lookup_elem()` returns a pointer or NULL. Check it before use.
+- `p->cgroups->dfl_cgrp` is never NULL.
 - Paths that run later, such as timer callbacks, check again that the map
   entry still exists.
-- `p->cgroups->dfl_cgrp` is never NULL.
-- State with several conditions goes in a u64 bitmap.
-- Configuration that userspace sets goes in `const volatile` globals.
-- Keep the code flat.
-
-## Customization
-- The overlay names local verifier probe builds, analysis scripts and the
-  VMs with the target kernels.

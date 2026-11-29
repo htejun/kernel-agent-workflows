@@ -58,27 +58,52 @@ mail. TEMPLATE.md is the skeleton.
   `apply-patches`, never a step number. Names are unique across areas
   because overlays are named after them.
 - The title is in sentence case. One or two sentences may follow the header
-  fields when the title doesn't say what the module covers.
+  fields when the title and the Load when line don't say what the module
+  covers.
 - The header fields come right after the title:
   - Load when: the situation that calls for the module. INDEX.md is built
-    from these lines, so write them for matching against a task.
+    from these lines and is read on every task, so write the shortest line
+    that matches the tasks, not a list of every case.
   - Parameters: every parameter the module uses, and no others.
   - Depends on: the modules whose rules this module's steps rely on, as
     links. An agent reads a dependency when a step links to it. A module
     outside the opt-in areas never depends on an opt-in module.
 - The sections, each optional, in this order:
-  - Always-on rules: the one-line forms of the rules an agent keeps in mind
-    on every task, each with its reason. CORE.md is built from them, so keep
-    them few and short.
-  - [GATE] Checklist: conditions to verify before a named action, grouped
-    under "### Before <action>". Each group has an Always-on rule that
-    starts with "[GATE] Before <action>:", so that every gate reaches
-    CORE.md.
+  - Always-on rules: one line per rule that an agent has to know before the
+    module is loaded. CORE.md is built from them and is read on every task,
+    so a rule goes here only when it guards an action that can't be undone
+    or reaches other people, or when it applies to work that loads no
+    module. A rule that matters only once the module is loaded stays in the
+    module's body.
+  - [GATE] Checklist: conditions to verify before an action that can't be
+    undone or that reaches other people, grouped under "### Before
+    <action>". Each group has an Always-on rule that starts with "[GATE]
+    Before <action>:", says in a clause what the gate protects and links to
+    the group. The conditions live in the group only.
+  - Checklist: conditions to verify before any other action, in the same
+    groups, with no Always-on rule.
   - Procedure: steps in order.
   - Reference: facts and idioms with no order.
-  - Pitfalls: failure modes and anonymized incidents, each with its lesson.
-  - Customization: what profile parameters and overlays usually change.
+  - Pitfalls: a failure mode or an anonymized incident that the sections
+    above don't already state. A pitfall that retells a rule is left out.
+  - Customization: only what a user would not guess from the Parameters
+    field: a non-obvious thing an overlay can change.
 - A module needs a Procedure or a Reference section.
+- State each rule once in the module: in the checklist, in a step or in the
+  reference, wherever it is used, and link to it from the other places. A
+  step that only says to follow another section is a link in the step that
+  needs it, not a step of its own.
+- Write for a capable reader. Leave out general good practice, primers on
+  tools the reader knows, and what a tool reports by itself. What earns its
+  place is what the reader can't work out: a convention, an exact command,
+  a fact about the kernel or a tool that is easy to get wrong, a failure
+  that looked like success, and what needs the user's approval.
+- State the goal and the constraint, not a recipe. Fixed counts, intervals
+  and wording stay only when the number or the wording is the rule.
+- Long reference material that few tasks need, such as a code template or
+  a tool's manual, goes in a file under ref/ that the module links to, so
+  that it is read only when used. A ref/ file starts with a title and has
+  no other required layout.
 - Modules outside style/ hold the conventions of the work. A style preset
   adds voice and taste beyond them, and wins where the two differ.
 - State a rule once, in the module that owns the action. Elsewhere, link to
@@ -108,8 +133,11 @@ required, and a description. Users set their own values in their profile.
 
 ## Writing
 
-- Plain sentences, one fact each, with the actor named. Each rule carries its
-  reason in a sentence.
+- Plain sentences, one fact each, with the actor named. A rule carries its
+  reason when the reason isn't obvious or decides how the rule applies to
+  a case it doesn't name.
+- A rule about writing states the style and the content wanted, not a
+  recipe of line counts or a fixed sequence of parts.
 - Imperative mood for steps.
 - One word for each thing: CPU and per-CPU, patchset, post (not submit),
   test machine, and gate only for a [GATE] rule. A check the kernel runs,

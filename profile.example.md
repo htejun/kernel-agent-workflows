@@ -72,7 +72,7 @@ Parameters of modules you don't enable can stay unset even when required.
 - `$MAIL_AUDIT`: default `$KAW_DIR/tools/mail-audit`. Used by the mailbox/
   modules. The command that checks a mail file before it is sent.
 - `$SENT_LOG`: default none. Recorded by
-  [mailbox/sent-log](mailbox/sent-log.md) and read when posting a new
+  [mailbox/mail-send](mailbox/mail-send.md) and read when posting a new
   version. A file where posted patchsets and pull requests are recorded.
 - `$SUBJECT_STYLE`: default `cover`. How patch subjects carry the version
   and the target. `cover` puts the version and the target tree and branch
@@ -92,6 +92,11 @@ Parameters of modules you don't enable can stay unset even when required.
   such as the ones that applied patches and pull requests go out of.
 - `$ROOT_OK_HOSTS`: default none. Dedicated test machines and VMs where the
   agent may run commands as root without asking for each one.
+- `$MACHINE_LOCK`: default none. A command that arbitrates shared test
+  machines between agent sessions with a per-machine lock kept on the
+  workstation: it takes or renews a machine's lock, releases it and shows
+  the holders. test/remote-testing says what the lock has to guarantee.
+  Unset, sessions scan a machine for other work instead.
 - `$MACHINES`: default none. One entry per test machine: its name, VM or
   bare metal, and the mechanism that provides each capability, as named in
   test/machine-access: shell, console capture, power control, SysRq, crash

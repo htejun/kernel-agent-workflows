@@ -1,10 +1,8 @@
 # sched_ext
 
-- **Load when:** changing sched_ext in the kernel (kernel/sched/ext,
-  include/linux/sched/ext.h, tools/sched_ext and its selftests) or a BPF
-  scheduler in the scx repository, any other work in the scx repository
-  (header syncs, vmlinux.h updates, releases, dependency updates), testing,
-  tracing or debugging a sched_ext scheduler, or reviewing such a change.
+- **Load when:** changing or reviewing sched_ext in the kernel or its
+  tools, working in the scx repository, or testing, tracing or debugging a
+  sched_ext scheduler.
 - **Parameters:** none
 - **Depends on:** [subsys/bpf](../subsys/bpf.md),
   [core/git-safety](../core/git-safety.md),
@@ -18,28 +16,14 @@
   [test/perf-comparison](../test/perf-comparison.md),
   [submit/github-pr](../submit/github-pr.md)
 
-Conventions of the sched_ext tree and of the scx repository
-(https://github.com/sched-ext/scx), where most BPF schedulers live, and
-recipes for testing, tracing and reviewing schedulers.
+The scx repository is https://github.com/sched-ext/scx, where most BPF
+schedulers live.
 
-## Always-on rules
-- A patch that changes `struct sched_ext_ops` adds its compat handling to
-  tools/sched_ext/include/scx in the same patch, because schedulers built
-  against the new headers must still load on older kernels
-  ([details](#interface-changes)).
-- Decode task and enqueue flags, `p->flags`, `p->scx.flags` and
-  `enq_flags`, with a decoder script, never by hand, and write one from the
-  flag definitions in the tree's headers when none ships, because one
-  misread bit sends the analysis after the wrong state.
-- [GATE] Before a commit of Rust code: `cargo fmt` ran, `cargo build`
-  passed, the branch isn't main, and the user saw `git diff --cached` and
-  confirmed it, because CI rejects an unformatted or unbuildable commit and
-  a stray staged file goes out with the pull request.
-
-## [GATE] Checklist
+## Checklist
 ### Before a commit of Rust code
-- [ ] `cargo fmt` ran and `cargo build` passed. In the scx repository, the
-      checks that its AGENTS.md lists before each commit passed too.
+- [ ] `cargo fmt` ran and `cargo build` passed, because CI rejects an
+      unformatted or unbuildable commit. In the scx repository, the checks
+      that its AGENTS.md lists before each commit passed too.
 - [ ] The commit goes on a topic branch, not main.
 - [ ] The working tree holds no change outside the commit, and the files
       were staged by name
@@ -62,22 +46,29 @@ recipes for testing, tracing and reviewing schedulers.
 4. Cover each dimension: load and unload cycles, nested hierarchies, rapid
    attach and detach, the closest scheduler winning, SysRq-D (dump, which
    exercises the debug paths) and SysRq-S (disable all, which exercises the
-   cleanup), suspend and resume, error injection, fork storms, and machines
-   with many CPUs and NUMA nodes.
+   cleanup), suspend and resume, and teardown both ways, leaf to root and
+   the root first while its children are loaded.
 5. Inject errors with `scx_qmap -e <count>`, which fails after that many
    enqueues: a sub-scheduler error while the root stays alive.
 6. Run a fork storm, such as `stress-ng --fork 8 --timeout 5s`, while
    sub-schedulers attach and detach.
-7. Tear down both ways: leaf to root, and the root first while its children
-   are loaded.
-8. Run on a small VM for the basic bugs and on a large multi-node machine
+7. Run on a small VM for the basic bugs and on a large multi-node machine
    for the scaling ones, with 32 or more workers per cgroup to expose
    per-CPU locking races.
+8. A scheduler that can host sub-schedulers or run as one gets these
+   scenarios on every update, ahead of its root-only suites: attach, load
+   moving in and out of the delegated CPUs, detach and reattach, churn in
+   the parent's own partitioning with a sub-scheduler attached, and the
+   parent exiting under one. A run in root mode alone leaves the mode that
+   breaks most often untested.
 
 ## Reference
 ### Interface changes
-- An additive change to `struct sched_ext_ops`, a new field or callback,
-  adds a load-time fix-up stanza to `SCX_OPS_OPEN()` in
+- A patch that changes `struct sched_ext_ops` adds its compat handling to
+  tools/sched_ext/include/scx in the same patch, because schedulers built
+  against the new headers must still load on older kernels.
+- An additive change, a new field or callback, adds a load-time fix-up
+  stanza to `SCX_OPS_OPEN()` in
   tools/sched_ext/include/scx/compat.h, which probes BTF for the field,
   warns and clears it, and a line to the file's `COMPAT:` version list. The
   stanza can only drop what the kernel lacks. An incompatible change, such
@@ -139,11 +130,11 @@ recipes for testing, tracing and reviewing schedulers.
 - Prose calls an instance of `struct scx_sched` a sched.
 
 ### Merges
-The scope of the cross-side check before a merge
-([core/git-safety](../core/git-safety.md#before-a-merge-where-both-sides-have-new-commits))
-in a sched_ext tree is `kernel/sched/ext/*`, `kernel/sched/sched.h`,
-`include/linux/sched/ext.h`, the tools headers synced from them, and
-`kernel/sched/core.c` where the incoming code relies on core behavior.
+The scope of the cross-side check before a merge where both sides have new
+commits ([maintain/merges](../maintain/merges.md)) in a sched_ext tree is
+`kernel/sched/ext/*`, `kernel/sched/sched.h`, `include/linux/sched/ext.h`,
+the tools headers synced from them, and `kernel/sched/core.c` where the
+incoming code relies on core behavior.
 
 ### Sub-schedulers
 - A parent's `ops.sub_attach()` for a cgroup never runs before
@@ -166,6 +157,15 @@ in a sched_ext tree is `kernel/sched/ext/*`, `kernel/sched/sched.h`,
   cgroup is gone, so the only late arrival for an old record is its own
   detach, which finds it by cgroup ID with a plain compare and clear.
   Don't write detach code or comments that assume an attach raced it.
+- Before v7.4, a parent's `ops.sub_attach()` can also arrive for a cgroup
+  whose rmdir already returned, followed by its `ops.sub_detach()`, because
+  the enable checked `CSS_ONLINE` only after the callback. 0aba89317f38
+  ("sched_ext: Call ops.sub_attach() only while the cgroup is online")
+  closes that window. A parent that still loads on older kernels, and
+  whose cleanup on cgroup removal changes a record, checks ownership in
+  attach under the lock that cleanup takes.
+- In a condition, test `scx_rescue_enabled()` before the trigger flag and
+  every other term, so that root-only setups pay for nothing else.
 - A scheduler may always preempt its own tasks and its sub-schedulers'
   tasks. `SCX_CAP_PREEMPT` is needed only to preempt a task outside its
   subtree, an ancestor's or an unrelated scheduler's. The kernel counts a
@@ -186,11 +186,10 @@ in a sched_ext tree is `kernel/sched/ext/*`, `kernel/sched/sched.h`,
   `bpf_arena_for(var, start, end)` from common.bpf.h, counted walks and
   bounded retry loops alike, because `bpf_for()` calls
   `bpf_iter_num_next()` on every iteration. A retry loop counts its tries
-  against a bound. Keep
-  `bpf_for()`, `bpf_repeat()` or `bpf_loop()` only where a conversion was
-  shown to exceed the verifier's limits, with a comment saying why. Leave
-  existing loops alone unless the patch touches them, and never hand-roll a
-  loop on a `const volatile` zero.
+  against a bound. Keep `bpf_for()`, `bpf_repeat()` or `bpf_loop()` only
+  where a conversion was shown to exceed the verifier's limits, with a
+  comment saying why. Leave existing loops alone unless the patch touches
+  them, and never hand-roll a loop on a `const volatile` zero.
 - `bpf_arena_for()` is not free for the verifier. Converting some nested
   scans in a large scheduler's select path took it past the 1M instruction
   limit until the helpers the loops called were made global
@@ -260,6 +259,11 @@ These focus areas add to the review in
 - Direction: source and destination stay consistent across the push path
   (idle CPU selection), the pull path (consuming from a DSQ) and
   preemption.
+- Error paths: what the BPF scheduler sees after `scx_error()` or
+  `scx_bpf_error()` doesn't matter. Judge such a path on two things only:
+  the scheduler can be ejected, and every task is recovered. A kfunc's
+  return value, a late `ops.dequeue()` or a task that waits for the bypass
+  cycle on that path is not a finding.
 
 ### Bug patterns
 For [debug/bug-report-triage](../debug/bug-report-triage.md#bug-patterns):
@@ -308,6 +312,10 @@ For [debug/bug-report-triage](../debug/bug-report-triage.md#bug-patterns):
 These add to
 [debug/event-tracing](../debug/event-tracing.md#set-up-a-trigger-ring).
 
+- Decode task and enqueue flags, `p->flags`, `p->scx.flags` and
+  `enq_flags`, with a decoder script, never by hand, because one misread
+  bit sends the analysis after the wrong state. When none is at hand, write
+  one from the flag definitions in the tree's headers.
 - Name probe stubs `scx_dbg_<event>`. The debug commit with the rings and
   probes goes against kernel/sched/ext/ext.c or the file that holds the
   path.
@@ -340,25 +348,14 @@ These add to
   the procedure changes. Opening and updating pull requests follows
   [submit/github-pr](../submit/github-pr.md#opening-or-updating-a-pull-request).
 - The rest of this section and the
-  [commit gate](#before-a-commit-of-rust-code) apply to Rust code in any
-  repository. When the work is kept with another patch tool, the gate
-  applies to the commits that import it onto the pull request branch.
+  [commit checklist](#before-a-commit-of-rust-code) apply to Rust code in
+  any repository. When the work is kept with another patch tool, the
+  checklist applies to the commits that import it onto the pull request
+  branch.
 - Build in debug mode while iterating. Build with `--release` only when
   asked, or for final testing and deployment.
 - Keep the dependencies in each Cargo.toml in alphabetical order.
-- Rust idioms:
-  - Reach the value in an `Arc<Mutex<T>>` with `&mut *guard`.
-  - Resolve borrow conflicts with explicit `drop()` calls or scoped guards.
-  - Take one guard for several accesses under the same lock, before the
-    first use, and drop it after the last.
-  - Prefix unused bindings with `_`.
-  - Use `bail!()`, not `return Err(anyhow!())`, and
-    `.with_context(|| format!("..."))` with `?`.
-  - Check the existing imports before adding one.
-  - In a crossbeam `select!`, create `never()` before the block.
-
-## Customization
-- The overlay holds the user's remotes and branch prefix in the scx
-  repository, the reviewers to request on each scheduler's pull requests,
-  the location of the flag decoder, test machines, and notes on the
-  schedulers the user works on.
+- Rust conventions: take one guard for several accesses under the same
+  lock, before the first use, and drop it after the last. Use `bail!()`,
+  not `return Err(anyhow!())`, and `.with_context(|| format!("..."))` with
+  `?`. In a crossbeam `select!`, create `never()` before the block.

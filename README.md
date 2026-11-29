@@ -24,9 +24,9 @@ and you enable the modules you want.
 | `patches/` | patch descriptions, code comments, cover letters, tags, line widths |
 | `review/` | checkpatch, build checks, patchset review, formal model checks |
 | `mail/` | reading threads from the public archives, composing mail, threading, writing replies |
-| `mailbox/` | sending mail, the sent log, reading your inbox (opt-in) |
+| `mailbox/` | sending mail and recording it, reading your inbox (opt-in) |
 | `submit/` | posting patches and new versions, dependencies, GitHub pull requests |
-| `maintain/` | branch model, applying patches, git safety, merges, pull requests |
+| `maintain/` | branch model, applying patches, merges, pull requests |
 | `test/` | machine access, test result layout, remote test machines, VMs, performance comparisons |
 | `debug/` | crash analysis, bug report triage, event tracing |
 | `code/` | kernel C idioms that are easy to get wrong |
@@ -35,8 +35,10 @@ and you enable the modules you want.
 | `subsys/` | subsystem rules for BPF and sched_ext (opt-in) |
 | `agents/` | quirks of specific agent harnesses (opt-in) |
 
-INDEX.md lists every module with one line on when it applies. Modules
-describe patch work with plain git. If you keep patchsets with another tool,
+INDEX.md lists every module with one line on when it applies. `ref/` holds
+long reference material, such as code templates, that a module links to and
+an agent reads only when a step needs it. Modules describe patch work with
+plain git. If you keep patchsets with another tool,
 enable its area where one exists.
 
 ## How it works
@@ -55,8 +57,9 @@ your agent's instruction file
               +-- follows the module with your profile's values
 ```
 
-- CORE.md holds the rules an agent keeps in mind on every task, including
-  one line for each gate.
+- CORE.md holds the few rules an agent needs before any module is loaded:
+  one line for each gate on an action that can't be undone or that reaches
+  other people, and the rules for work that loads no module.
 - INDEX.md says when each module applies. The agent matches the task against
   it, names the module and reads it.
 - Your profile sets the parameters the modules use, such as your trees or

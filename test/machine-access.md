@@ -1,105 +1,116 @@
 # Machine access
 
-- **Load when:** setting up a test machine or VM for the agent, adding one
-  to `$MACHINES`, or reaching one for a shell, console capture, power
-  control, SysRq, crash dumps, shared files or booting a test kernel.
+- **Load when:** setting up a test machine or VM, or reaching one for a
+  shell, its console, power control, SysRq, crash dumps, shared files or a
+  test-kernel boot.
 - **Parameters:** `$MACHINES`, `$ROOT_OK_HOSTS`, `$SCRATCH`
-- **Depends on:** [core/safe-operations](../core/safe-operations.md),
-  [test/remote-testing](../test/remote-testing.md),
+- **Depends on:** [test/remote-testing](../test/remote-testing.md),
   [test/vm-testing](../test/vm-testing.md),
   [debug/crash-debugging](../debug/crash-debugging.md)
 
-A test needs several capabilities from a machine, and each can be provided
-in more than one way. This module describes each mechanism: what it needs on
-the machine and the workstation, the commands, how to check it and what goes
-wrong.
+How each capability a test needs from a machine works: what it needs on the
+machine and the workstation, the commands, the check and what goes wrong.
 
 ## Always-on rules
-- Reach a test machine through the mechanism `$MACHINES` names for it and
-  the capability, and ask the user when it names none, because an
-  improvised path can act on the wrong machine or lose the state the named
-  one preserves.
-- Read access credentials from a secret store or a file at the moment of
-  use, and never write them into a command, a script or an overlay,
-  because transcripts and files get copied. Prefer a tool's file or
-  environment option to a password argument, because command lines show up
-  in process lists ([pitfalls](#pitfalls)).
+- Never write access credentials into a command, a script or an overlay.
+  Read them from a secret store or a file at the moment of use.
 
 ## Procedure
 ### Adding a machine
 1. Ask the user for the machine's name, whether it is a VM or bare metal,
-   and which mechanism provides each capability: shell, console capture,
-   power control, SysRq, crash dumps, shared files and test-kernel boot
+   and which mechanism provides each capability: shell, console, power
+   control, SysRq, crash dumps, shared files and test-kernel boot
    ([Reference](#reference)).
-2. Set up the shell first, because most other checks run through it. Set up
-   the console capture second, because the SysRq and boot checks are read
-   from it.
+2. Set up the shell first and the console monitor second, because the other
+   checks run through the first and are read from the second.
 3. Set up and check each other mechanism as its section describes. Check
    power control by reading the power state, never by changing it. A
    capability whose check fails is recorded as none, and the user is told.
-4. Set kernel.sysrq on the machine
-   ([debug/crash-debugging](../debug/crash-debugging.md#sysrq-through-the-console)).
-   On a machine with kdump, check that a crash kernel loads
+4. Set kernel.sysrq on the machine ([sending SysRq](#sending-sysrq)). On a
+   machine with kdump, check that a crash kernel loads
    ([crash dumps](#crash-dumps)).
 5. Record the machine and its mechanisms in `$MACHINES`. Record the details
    in the overlay: hosts and ports, device paths, BMC addresses, where each
    credential is kept, and the user's wrapper scripts.
 
 ### Using a machine
-1. Find the machine in `$MACHINES` and use the mechanism it names for the
-   capability, with the details from the overlay. A machine that isn't
-   listed, or a capability listed as none, means asking the user.
-2. A power reset and a crash trigger pass their gates in
-   [debug/crash-debugging](../debug/crash-debugging.md#gate-checklist) first.
-3. On a machine that others or other sessions may use, check for their
-   work before taking the machine away or loading it
-   ([test/remote-testing](../test/remote-testing.md#shared-machines)).
+1. Use the mechanism `$MACHINES` names for the machine and the capability,
+   with the details from the overlay. Ask the user when the machine isn't
+   listed or the capability is listed as none, because an improvised path
+   can act on the wrong machine or lose the state the named one preserves.
+2. Prefer a tool's file or environment option to a password argument,
+   because command lines show in process lists.
+3. A kexec, reboot, power cycle or kernel deploy first passes its
+   [gate](../test/remote-testing.md#before-a-kexec-reboot-power-cycle-or-kernel-deploy),
+   and a power reset or a crash trigger of a hung machine the gates in
+   [debug/crash-debugging](../debug/crash-debugging.md#gate-checklist).
 
 ## Reference
 ### Shell
 ssh as root to a dedicated machine in `$ROOT_OK_HOSTS`.
 - Needs: sshd on the machine, the workstation's public key in root's
-  authorized_keys there, and a Host entry on the workstation so that
-  commands use a short name:
-
-  ```
-  ssh-copy-id root@box1.example.org
-
-  # ~/.ssh/config
-  Host box1
-      HostName box1.example.org
-      User root
-  ```
-
+  authorized_keys there, and a Host entry in the workstation's ssh
+  configuration, so that commands use a short name such as `box1`. A VM
+  reached through a forwarded port takes `Port` in its entry.
 - Check: `ssh -o BatchMode=yes box1 true` exits 0. BatchMode turns password
   and host key prompts into failures, so a check that needs a person fails
   instead of hanging.
-- A VM reached through a forwarded port takes `Port` in its Host entry.
 - After a machine is reinstalled, its host key changes and ssh refuses it.
   Remove the old key with `ssh-keygen -R <host>` once the user confirms the
   reinstall.
 - The login shell may not be bash
   ([test/remote-testing](../test/remote-testing.md#remote-shells)).
 
-### Console capture
-A capture runs detached on the workstation, appends the machine's console
-to a log under `$SCRATCH`, and is checked on every poll
-([test/remote-testing](../test/remote-testing.md#console-monitoring)).
-Start it with nohup, stdin from /dev/null and its output in a file, and
-note its PID, as for a VM
-([test/vm-testing](../test/vm-testing.md#launching-a-qemu-vm)). Every
-mechanism is checked the same way: write a marker to /dev/kmsg on the
-machine and find it in the log.
+### Detached processes on the workstation
+A process that has to outlive the shell call that starts it, such as a
+console monitor, a QEMU VM or a mount helper, starts with nohup, stdin from
+/dev/null and its output in a file, in a shell call of its own that prints
+the PID:
+
+```
+nohup <command> </dev/null >> <log> 2>&1 &
+echo $!
+```
+
+- The agent harness can kill a shell's background children when the call
+  ends, and a session manager can kill a plain background job minutes
+  later. Never pipe such a process through tee, and never run it as the
+  harness's own background task.
+- A private tmux server also outlives the shell call:
+
+  ```
+  tmux -L <name> new-session -d "bash -c 'exec <command> </dev/null >> <log> 2>&1'"
+  ```
+
+- Check in a later shell call that the PID is alive, and stop the process
+  by that PID, never by a name pattern.
+
+### Console monitoring
+The console is the authoritative record of OOMs, panics, lockdep reports
+and RCU stalls, and it keeps recording when ssh is dead, as in a panic, a
+hang or a failed boot. A console monitor is a
+[detached process](#detached-processes-on-the-workstation) on the
+workstation that appends the machine's console to a log under `$SCRATCH`.
+- Check that a monitor captures by writing a marker to /dev/kmsg on the
+  machine and finding it in the log. A kexec or a reboot can end a monitor,
+  so check again before each test and on every poll of a run.
+- A live console log is recreated for each run. Before a reboot or a new
+  launch, copy what is worth keeping into the result directory, or under
+  `$SCRATCH` outside a campaign.
+- A monitor that can send keys reaches the kernel when ssh can't
+  ([sending SysRq](#sending-sysrq)).
 
 #### IPMI serial-over-LAN
 - Needs: a BMC with serial-over-LAN enabled and reachable from the
   workstation, a BMC user allowed to use it, the kernel's `console=` on the
   serial port the BMC redirects at the BMC's bit rate, and ipmitool and
-  expect on the workstation. ipmitool takes the password from a file with
-  `-f` or from `IPMI_PASSWORD` with `-E`.
+  expect on the workstation.
+- ipmitool takes the password from a file with `-f` or from
+  `IPMI_PASSWORD` with `-E`. A `-P` password shows in the process list
+  until ipmitool has parsed its options and overwritten it.
 - ipmitool needs a terminal and reads escape sequences from it, so run it
   under expect, which logs the session and can send keys
-  ([sending keys into a capture](#sending-keys-into-a-capture)):
+  ([sending keys into a monitor](#sending-keys-into-a-monitor)):
 
   ```
   #!/usr/bin/expect -f
@@ -127,9 +138,9 @@ machine and find it in the log.
   ```
 
 - Start it with `nohup expect sol-capture.exp <log> <keyfile> ipmitool ...`
-  as above, and stop it by writing `quit` to the key file.
+  and stop it by writing `quit` to the key file.
 - "SOL payload already active" means an earlier session still holds the
-  BMC's console. Stop the local capture that owns it, run
+  BMC's console. Stop the local monitor that owns it, run
   `ipmitool ... sol deactivate`, and start again.
 - ipmitool recognizes `~.` and `~B` only right after a newline, which is
   why the script sends a carriage return first. Under an ssh session, `~`
@@ -142,18 +153,17 @@ machine and find it in the log.
 - Name the adapter by its stable path under /dev/serial/by-id/. The ttyUSB
   number can change after a replug, and a console host may have several
   adapters.
-- Capture, as above:
+- The monitor:
 
   ```
   ssh <console host> 'stty -F <device> 115200 raw -echo; exec cat <device>' >> <log> 2>&1
   ```
 
-- The capture only reads. Keys go through a separate write
+- It only reads. Keys go through a separate write
   ([serial break](#serial-break)).
 - Run one reader per device. Two readers split the incoming bytes between
   them, and each log misses part of the console.
-- A dropped ssh connection ends the capture. The check on every poll finds
-  it, and the capture starts again.
+- A dropped ssh connection ends the monitor.
 
 #### netconsole
 The kernel sends its messages over UDP to a listener on the workstation
@@ -169,8 +179,8 @@ early boot failures.
   modprobe netconsole netconsole=@/<dev>,6666@<workstation ip>/<workstation mac>
   ```
 
-- On the workstation, as above. `-u` keeps socat listening after its own
-  stdin, /dev/null, ends:
+- On the workstation. `-u` keeps socat listening after its own stdin,
+  /dev/null, ends:
 
   ```
   socat -u udp-recv:6666 - >> <log>
@@ -224,8 +234,6 @@ printf 'user = "%s:%s"\n' <user> "$(<secret lookup>)" |
 - `POST /api/atx/click?button=` takes `power`, `power_long` and `reset`.
 - The device may be reachable only from another host. Then the commands run
   there over ssh, and the overlay says so.
-- Other KVM-over-IP devices have their own APIs. The overlay holds their
-  commands.
 
 #### Redfish
 A BMC with Redfish takes power actions over HTTPS. Find the system, read its
@@ -247,9 +255,8 @@ curl -sk -K <auth file> -X POST -H 'Content-Type: application/json' \
 
 #### Switched PDU
 A switched power distribution unit turns an outlet off and on through its
-own web, SNMP or ssh interface, which differs by vendor. The overlay holds
-the commands and the outlet number. Switching an outlet always cuts power
-without a shutdown.
+own web, SNMP or ssh interface, which differs by vendor. Switching an
+outlet always cuts power without a shutdown.
 
 #### QEMU monitor
 `system_reset` resets the guest, `system_powerdown` sends it an ACPI power
@@ -260,8 +267,9 @@ guest's memory before a reset or a quit
 
 ### Sending SysRq
 A key sent through a console is checked against kernel.sysrq, and a write
-to /proc/sysrq-trigger is not
-([debug/crash-debugging](../debug/crash-debugging.md#sysrq-through-the-console)).
+to /proc/sysrq-trigger is not. Set kernel.sysrq during setup, because a
+hung machine can't change it; the values each key needs are in
+[debug/crash-debugging](../debug/crash-debugging.md#sysrq-through-the-console).
 Check a mechanism with SysRq-h, which only prints the help line
 (`sysrq: HELP :`) to the console.
 
@@ -271,12 +279,12 @@ so it fails on the machines that need SysRq most.
 
 #### IPMI serial-over-LAN break
 ipmitool's `~B` sends a serial BREAK, and the key follows within five
-seconds (Documentation/admin-guide/sysrq.rst). With the capture above,
-write the key to its key file: `echo h > <keyfile>`.
+seconds (Documentation/admin-guide/sysrq.rst). With the expect script
+above, write the key to its key file: `echo h > <keyfile>`.
 
 #### Serial break
 A break through a serial adapter is a separate write on the console host,
-next to the capture. Python's `termios.tcsendbreak()` sends it:
+next to the monitor. Python's `termios.tcsendbreak()` sends it:
 
 ```
 ssh <console host> python3 - <device> h <<'EOF'
@@ -291,9 +299,9 @@ EOF
 `sendkey alt-sysrq-h` on the monitor socket
 ([test/vm-testing](../test/vm-testing.md#monitor-socket)).
 
-#### Sending keys into a capture
+#### Sending keys into a monitor
 A console connection usually has one owner: a BMC serves one SOL session,
-and the capture holds it. Let the capture send keys for the agent: it
+and the monitor holds it. Let the monitor send keys for the agent: it
 watches a key file, sends what the agent writes there and deletes the file,
 as the expect script above does. A serial adapter is the exception, since a
 write can go through a second open of the device.
@@ -308,21 +316,22 @@ capture kernel exposes the old memory as /proc/vmcore
   on the machine.
 - Load the capture kernel, either through the distribution's kdump service
   or directly. kdump.rst lists the options for each architecture, such as
-  `irqpoll nr_cpus=1 reset_devices` on x86_64. `--reuse-cmdline` copies the
-  running command line and drops its `crashkernel=`:
+  `irqpoll nr_cpus=1 reset_devices` on x86_64. With `-p`, `--reuse-cmdline`
+  copies the running command line without its `crashkernel=`:
 
   ```
   kexec -p <capture kernel> --reuse-cmdline --append="irqpoll nr_cpus=1 reset_devices"
   ```
 
-- Check: `/sys/kernel/kexec/crash_loaded` reads 1, or
-  `/sys/kernel/kexec_crash_loaded` on kernels before 6.19. A reservation
-  that is missing shows as 0 in `crash_size` next to it.
-- A kexec drops the load, so load again after every kexec
-  ([test/remote-testing](../test/remote-testing.md#deploying-a-test-kernel)).
-  A kexec'd test kernel needs `crashkernel=` on its own command line.
-- The capture kernel's `console=` should name the captured console, so that
-  its boot shows in the log.
+- Check that kdump is loaded: `/sys/kernel/kexec/crash_loaded` reads 1. The
+  file exists from v6.19, and older kernels have only
+  `/sys/kernel/kexec_crash_loaded`. A reservation that is missing shows as
+  0 in `crash_size` next to it.
+- The load doesn't survive [a kexec or a reboot](#booting-a-test-kernel).
+  It has to be in place before a test starts, because a hung machine can't
+  load it anymore.
+- The capture kernel's `console=` should name the monitored console, so
+  that its boot shows in the log.
 - A distribution's kdump service saves the dump to its configured directory
   and reboots. With a direct load, the capture kernel stays up and the dump
   is saved by hand
@@ -331,12 +340,23 @@ capture kernel exposes the old memory as /proc/vmcore
   the monitor
   ([debug/crash-debugging](../debug/crash-debugging.md#qemu-guest-memory-dumps)).
 
-### Shared files
-The workstation builds and the machine runs, on the same files
-([test/remote-testing](../test/remote-testing.md#shared-filesystem)).
-Mount a tree at the same absolute path on both sides, so that paths in
-scripts and logs mean the same thing everywhere. A kexec or a reboot loses
-every mount.
+### Shared filesystem
+A test machine mounts the workstation's working trees at the same absolute
+paths, so that paths in scripts and logs mean the same thing on both sides
+and an edit on the workstation is already on the machine.
+- Never copy or deploy anything under a shared tree to the machine: a copy
+  goes stale and breaks the scripts' relative paths. Run scripts in place
+  from the mount
+  ([test/test-layout](../test/test-layout.md#script-conventions)).
+- Build on the workstation, never on the machine, because the toolchain,
+  the compiler cache and the configuration are on the workstation. This
+  holds for a tree stored on a test machine and mounted on the workstation
+  too: the build runs on the workstation and its output lands on the
+  machine.
+- The mount doesn't survive [a kexec or a reboot](#booting-a-test-kernel).
+  Copy files to the machine only while the mount is unavailable, and then
+  into a persistent directory
+  ([test/remote-testing](../test/remote-testing.md#test-machines)).
 
 #### Reverse sshfs
 The machine mounts the workstation's tree over an ssh connection that the
@@ -351,8 +371,8 @@ nohup dpipe /usr/lib/ssh/sftp-server = ssh box1 sshfs :<tree> <tree> -o passive 
 
 - Needs: sshfs and FUSE on the machine, dpipe (from vde2) and OpenSSH's
   sftp-server on the workstation. The sftp-server path differs between
-  distributions. Older sshfs releases name the option `-o slave`, which
-  current ones still accept.
+  distributions. sshfs also accepts the option under its older name,
+  `-o slave`, for a machine whose release predates `passive`.
 - Check within a deadline: `ssh box1 test -f <tree>/<a known file>`.
 - dpipe keeps the standard output and error of the shell that started it.
   Without the redirects, the shell call never returns.
@@ -378,8 +398,16 @@ Without a share, push the fresh binaries and scripts before every run:
 ([test/vm-testing](../test/vm-testing.md#getting-fresh-binaries-into-the-vm)).
 
 ### Booting a test kernel
-A test kernel boots once and is never the default
-([test/remote-testing](../test/remote-testing.md#before-a-kexec-reboot-power-cycle-or-kernel-deploy)).
+- A test kernel boots once, by kexec or a one-shot boot entry, and is never
+  the default: never copy it over the files of the default boot entry,
+  never change the default, and never run `make install` or
+  `modules_install` for it. Remote power control can only power-cycle the
+  machine, and a test kernel that hangs as the default needs someone at
+  the machine.
+- A kexec or a reboot loses every mount and the loaded crash kernel, and
+  can end the console monitor. Once the new kernel is up, check the
+  monitor, mount the [shared filesystem](#shared-filesystem) and load
+  [kdump](#crash-dumps) again.
 
 #### kexec
 - Needs: a running kernel with kexec support, kexec-tools on the machine,
@@ -390,13 +418,15 @@ A test kernel boots once and is never the default
   which ends in the same kexec:
 
   ```
-  kexec -l <tree>/arch/x86/boot/bzImage --reuse-cmdline --append="crashkernel=512M"
+  kexec -l <tree>/arch/x86/boot/bzImage --reuse-cmdline
   systemctl kexec
   ```
 
-- Start from the running command line, as `--reuse-cmdline` does, and add
-  what the test needs, such as `crashkernel=` for kdump and `console=` for
-  the capture.
+- With `-l`, `--reuse-cmdline` keeps the running command line's
+  `crashkernel=`, which it strips only for a `-p` load, so the test kernel
+  gets the same reservation. Use `--append` for what the running command
+  line lacks, such as a `console=` for the monitor or a `crashkernel=` when
+  the running kernel booted without one.
 - Check the version and build number once it is up
   ([test/remote-testing](../test/remote-testing.md#before-starting-a-test-on-a-test-machine)).
 - On a machine with Secure Boot lockdown, only the file-based load
@@ -410,23 +440,8 @@ select it for the next boot only:
 - GRUB: `grub-reboot <entry>` selects one for the next boot. When GRUB can't
   write its environment block, such as on MDRAID or LVM, the entry stays
   the default, so don't use it there.
-- Never install the test kernel over the default entry's files.
 
 #### QEMU -kernel
 QEMU boots the kernel named with `-kernel` at launch, so a new kernel means a
 new launch
 ([test/vm-testing](../test/vm-testing.md#booting-a-new-kernel)).
-
-## Pitfalls
-- ipmitool overwrites a `-P` password in its own command line once it
-  parses its options, so the password shows in the process list only
-  between the start and the parse. `-f` or `-E` keeps it off the command
-  line entirely.
-
-## Customization
-- `$MACHINES` names each machine's mechanisms. The overlay holds the hosts,
-  ports, adapter device paths, BMC addresses, where each credential is kept
-  and the user's wrapper scripts, such as a capture script or a mount
-  helper.
-- Machines with an unusual mechanism, such as a vendor PDU or a
-  KVM-over-IP device without an API, get their commands in the overlay.

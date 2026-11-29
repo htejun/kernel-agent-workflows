@@ -1,9 +1,8 @@
 # Formal model checks
 
 - **Load when:** `$FORMAL_MODEL` is `on` and a patchset adds or changes a
-  protocol in which two or more concurrent contexts coordinate through
-  shared state, or the user asks for a TLA+ model, a model-checking run
-  with tla-mctj or TLC, or a herd7 litmus test.
+  protocol in which concurrent contexts coordinate through shared state, or
+  the user asks for a TLA+ model or a herd7 litmus test.
 - **Parameters:** `$FORMAL_MODEL`, `$MODEL_CHECKER`, `$MODEL_CHECK_HOST`,
   `$PLAN_DIR`, `$SCRATCH`
 - **Depends on:** [core/evidence-discipline](../core/evidence-discipline.md),
@@ -13,33 +12,30 @@
   [patches/cover-letters](../patches/cover-letters.md)
 
 The agent translates the protocol's C into a PlusCal model, and a model
-checker checks every interleaving: tla-mctj by default, or TLC
-([checkers](#choosing-the-checker)). Memory-ordering claims go to herd7
-litmus tests instead, because the model's steps are sequentially
-consistent.
+checker checks every interleaving of it
+([checkers](#choosing-the-checker)).
 
-## Always-on rules
-- With `$FORMAL_MODEL` on, every multi-actor shared-state protocol a patchset
-  adds or changes gets a model check, because reading misses rare interleavings.
-- [GATE] Before trusting a model result: it failed a falsification run and its
-  traces replay on the C, because a weak model passes and a wrong one fails.
-
-## [GATE] Checklist
+## Checklist
 ### Before trusting a model result
 - [ ] The model was written from the C code paths, not from the patch
       description. A list next to it names every abstraction: what was
       dropped, what was merged into one step, and which constants bound it.
       Each entry of the form "X always leads to Y" names the C lines that
       make it true and was checked against them.
-- [ ] A falsification run removed the protective mechanism (the lock, the
-      check, the order of two steps) and the model checker reported the
-      violation.
+- [ ] The model failed a falsification run before its pass counted: with
+      the protective mechanism removed (the lock, the check, the order of
+      two steps), the model checker reported a violation whose trace reads
+      like the bug the mechanism prevents. A weak model passes anything.
 - [ ] The exhaustive run is recorded with its constants, distinct states,
-      depth and wall time. A `-simulate` run is labeled as sampling.
-- [ ] Every counterexample maps step by step onto C lines. A trace that
-      needs an abstracted step is a model defect, not a finding.
+      depth and wall time. A sampled or bounded run, such as `-simulate`,
+      can find bugs but is never a pass, and the report says "sampled".
+- [ ] Every counterexample replays on the C: each step maps to a C line
+      and the context executing it. A step with no C counterpart, or words
+      that change together in the model and separately in the C or the
+      reverse, is a model defect, not a finding.
 - [ ] The report states the sequential-consistency assumption. Ordering
-      claims went to herd7 or are marked UNKNOWN.
+      claims went to [herd7](#memory-ordering-with-herd7) or are marked
+      UNKNOWN.
 
 ## Procedure
 1. Decide whether the patchset needs a model by the
@@ -62,8 +58,8 @@ consistent.
    - A per-CPU array is a function `[c \in CPUS |-> ...]`, a queue is a
      set or a sequence depending on whether order matters, and a
      pointer-linked structure is a function over a small set of addresses.
-4. Translate the code paths. Follow the C control flow, not the patch
-   description.
+4. Translate the code paths, following the C control flow. Start from the
+   [crib](#pluscal-crib).
    - Write each atomic, such as cmpxchg(), xchg(), atomic_inc() or
      fetch_or(), as a macro. A macro can't contain labels, so it stays one
      step.
@@ -73,11 +69,14 @@ consistent.
      or { skip; }` branch at every point where one can land.
    - Nondeterministic choices, such as which task runs next, whether a
      trylock succeeds or whether a timer fires, are `either`/`or` or `with
-     (x \in S)`.
-   - Put a label at every access to a shared word and nowhere else. This
-     is the coarsest grain with one shared access per step. It keeps the
-     state space small, and every interleaving of the shared accesses still
-     exists in the model.
+     (x \in S)`. Timing, such as a sleep, is a nondeterministic step too,
+     never a value.
+   - Put a label at every access to a shared word and nowhere else, by
+     hand: `pcal -label` adds a minimal labeling that hides interleavings.
+     This is the coarsest grain with one shared access per step. It keeps
+     the state space small, and every interleaving of the shared accesses
+     still exists in the model. The labels are the model's central claim,
+     so a reviewer checks them first.
    - Exception: a lock acquire or release may share a step with the first
      or last access of its critical section, because no other process can
      touch the protected words in between. This doesn't hold when some
@@ -89,53 +88,51 @@ consistent.
      raised, where it is cleared and where the woken work reads the shared
      state, and model all three in the code's order. A model that clears it
      before the work, where the code clears it after, keeps the ones raised
-     during the work that the code loses. Every lock release between the
-     work's read and the clear is a window, outside the patch too.
+     during the work that the code loses: `__schedule()` clears
+     need_resched after the whole pick, and a model that consumed the flag
+     first hid a hang that a reviewer then found on the posted patchset.
+     Every lock release between the work's read and the clear is a window,
+     outside the patch too.
 5. State the properties.
    - Always include `TypeInv`, which says every variable is in its value
      set. It catches translation slips.
    - State the patch's correctness claim as a state predicate: mutual
      exclusion over `pc` (`~(pc[a] = "cs" /\ pc[b] = "cs")`), "no free
      while referenced" (`count = 0 =>` no task points at it), "at most one
-     owner".
+     owner". An invariant true by construction, the end state as an
+     invariant, or a property that restates the implementation is vacuous,
+     and the falsification run exposes it.
    - An `assert` inside a step checks what the code assumes at that point.
    - A history variable checks a concurrent structure: keep an abstract
      copy, such as a plain `queue`, update it in the same step as the real
      linearization point, and assert that the concrete result matches.
+     Model devices such as `pc` and history variables are never
+     implementation state.
    - Progress claims, such as "every waiter eventually proceeds", are
      `PROPERTIES` with `~>` on `fair` processes. Check them separately and
      last.
-6. Translate and parse: `pcal -nocfg`, delete the `.old` backup, then run
-   SANY ([commands](#running-the-checker)). The translator and SANY
-   messages are exact, so iterate until both are clean. Then read the
-   generated TLA+ for the steps that matter: which variables each action
-   changes, where each `await` landed, and what `UNCHANGED` covers.
-7. Falsify before trusting. Remove the mechanism the patch relies on
-   (comment out the lock, drop the check, swap two steps) and run the model
-   checker. It must report a violation with a trace that reads like the bug
-   the mechanism prevents. Then restore the mechanism. A knob constant such
-   as `LOCKED` makes the two runs one cfg apart. Run the falsifications
-   before the exhaustive runs: they take seconds, and an exhaustive pass
-   counts only once its falsification has failed.
+6. Translate and parse until both are clean
+   ([commands](#running-the-checker)). Then read the generated TLA+ for the
+   steps that matter: which variables each action changes, where each
+   `await` landed, and what `UNCHANGED` covers.
+7. Run the [falsification](#before-trusting-a-model-result) before the
+   exhaustive runs, because it takes seconds. A knob constant such as
+   `LOCKED` makes the two runs one cfg apart.
 8. Run exhaustively, small first: two actors, then three, with symmetry on
-   the identity sets and constraints on the counters
-   ([running](#running-the-checker)). Review models stay at two or three
-   actors and finish in minutes, within the review's effort budget
-   ([core/validation-scope](../core/validation-scope.md)). A larger model
-   is a separate task with its own budget. Add liveness only when the claim
-   is about progress, and expect it to take orders of magnitude longer. If
-   the size that matters is out of reach, TLC's `-simulate -depth N`
-   samples random behaviors. Sampling can find bugs but can't show their
-   absence, so the report says "sampled".
+   the identity sets and constraints on the counters. Review models stay at
+   two or three actors and finish in minutes, within the review's effort
+   budget ([core/validation-scope](../core/validation-scope.md)). A larger
+   model is a separate task with its own budget. Add liveness only when the
+   claim is about progress, and expect it to take orders of magnitude
+   longer. If the size that matters is out of reach, TLC's `-simulate
+   -depth N` samples random behaviors.
 9. Clean up each run as soon as its result is recorded
    ([cleanup](#cleanup)).
-10. Map every trace to the C. TLC's `-difftrace` prints only what changed
-    in each step. For each step, name the C line and the context executing
-    it. If a step has no C counterpart, or two words change together in the
-    model but separately in the C (or the reverse), the model is wrong: fix
-    it and rerun. Only a trace that replays on the code is a finding.
-    Report it with the interleaving written out, labeled "model-derived,
-    replayed on the code", never as an observed failure
+10. Replay every trace on the C. TLC's `-difftrace` prints only what
+    changed in each step. A trace that fails the replay means the model is
+    wrong: fix it and rerun. Report one that replays with the interleaving
+    written out, labeled "model-derived, replayed on the code", never as an
+    observed failure
     ([core/evidence-discipline](../core/evidence-discipline.md)).
 11. Record and report. Store the model as `$PLAN_DIR/tla/<topic>.tla` with
     its cfgs. Add a paragraph to the plan notes: what was modeled, the
@@ -156,24 +153,6 @@ consistent.
     allow.
 
 ## Reference
-
-### What PlusCal and the model checker check
-
-PlusCal is a pseudocode front end to TLA+ with C-like syntax. The algorithm
-sits in a comment of the `.tla` file, and the translator writes the TLA+
-into the same file between `\* BEGIN TRANSLATION` and `\* END TRANSLATION`.
-Processes are the actors, and procedures and macros structure the code.
-Labels mark the grain of atomicity: everything from one label to the next
-is one indivisible step, and other processes interleave only at labels. The
-labels are the model's central claim, so a reviewer checks them first.
-
-For fixed small constants, the model checker enumerates every reachable
-state and checks the invariants on each. A violation comes back as the
-shortest trace that reaches it. A clean run means that the model, as
-written, has no reachable bad state for these constants. It says nothing
-about the C, the compiler or anything the model leaves out. A violation
-means that one interleaving of the modeled steps breaks the invariant. It
-is a candidate bug until the trace replays on the real code.
 
 ### When a patchset needs a model
 
@@ -200,9 +179,8 @@ A patchset doesn't need a model for:
 - state touched only inside one lock's critical sections, because the lock
   makes the protocol single-actor at the model level
 - data structure or arithmetic changes with no concurrent transitions
-- memory-ordering questions, such as release and acquire pairing, barrier
-  placement or whether a READ_ONCE() is enough. Those are
-  [herd7 litmus tests](#memory-ordering-with-herd7).
+- memory-ordering questions, which are
+  [herd7 litmus tests](#memory-ordering-with-herd7)
 - anything whose state space is a whole subsystem. The model is the
   protocol slice and nothing else. Modeling a whole scheduler path is the
   known anti-pattern.
@@ -277,9 +255,7 @@ rd_check:       skip;
 ```
 
 The next snippet makes cmpxchg() a macro and retries it in a procedure. It
-assumes a global `owner` and a model value `NoCPU`. The statement after a
-`call` needs a label, here `cs`, where the caller's critical section
-starts.
+assumes a global `owner` and a model value `NoCPU`.
 
 ```
 macro cmpxchg(v, old, new, ret) { ret := v; if (v = old) v := new; }
@@ -302,45 +278,26 @@ rel:            owner := NoCPU;
 }
 ```
 
-`self` is the process identity, and `pc[p]` is the label process p is at.
-A local `v` of a process set is `v[p]` in invariants. Such invariants go
-below `\* END TRANSLATION`, where the locals are declared. `f[k] := v` is
-the usual PlusCal form of a function update, and `x[1] := a || x[2] := b`
-sets two components of one variable in one step. Procedures can't return
-values, so pass them through a global indexed by `self`.
+- A local `v` of a process set is `v[p]` in invariants. Such invariants go
+  below `\* END TRANSLATION`, where the locals are declared.
+- Procedures can't return values, so pass them through a global indexed by
+  `self`. A model with procedures fails SANY without `EXTENDS Sequences`,
+  because the translation keeps the call stack as a sequence.
+- The cfg of the crib, whose falsification cfg differs in one line:
 
-Label rules, enforced by the translator:
-
-- The first statement of a process or procedure is labeled.
-- Every `while` is labeled.
-- A statement after `call`, `return` or `goto` is labeled, and so is a
-  statement after an `if` or `either` that contains one of those or a
-  label.
-- No labels inside a macro or a `with` body.
-- A label separates two assignments to the same variable, except within
-  one `||` assignment.
-
-For the full statement and expression syntax, see the PlusCal manual (C
-syntax) on the TLA+ home page.
+  ```
+  SPECIFICATION   Spec
+  CONSTANTS       CPUS = {p1, p2}
+                  RD = RD
+                  MAXCNT = 3
+                  LOCKED = TRUE           \* FALSE in pairsnap-lockless.cfg
+  INVARIANTS      TypeInv SnapInv
+  CONSTRAINTS     Constr
+  SYMMETRY        Perms
+  ```
 
 ### Model configuration
 
-A cfg file has the spec's basename by default. The crib's pass and
-falsification cfgs differ in one line:
-
-```
-SPECIFICATION   Spec
-CONSTANTS       CPUS = {p1, p2}
-                RD = RD
-                MAXCNT = 3
-                LOCKED = TRUE           \* FALSE in pairsnap-lockless.cfg
-INVARIANTS      TypeInv SnapInv
-CONSTRAINTS     Constr
-SYMMETRY        Perms
-```
-
-- A constant of the form `X = X` declares a model value, and `{p1, p2}`
-  declares a set of them.
 - `PROPERTIES` lists liveness properties, such as `LockAll == \A p \in
   ProcSet : pc[p] # "cs" ~> pc[p] = "cs"` for the cmpxchg() snippet. Define
   it below `\* END TRANSLATION`, where `ProcSet` exists. Drop `SYMMETRY`
@@ -354,32 +311,25 @@ SYMMETRY        Perms
 - When a procedure variable has no initial value, the translator emits
   `CONSTANT defaultInitValue`. Then add `CONSTANT defaultInitValue =
   defaultInitValue` to the cfg.
+- A model value compared with anything but a model value is unequal, with
+  no warning. Typed model values, such as `p_1` with the prefix `p_`, make
+  TLC report a comparison between different kinds. tla-mctj has no such
+  check, so run a model with typed model values on TLC once.
 
 ### Choosing the checker
 
-TLC, from the TLA+ tools, is the reference model checker. tla-mctj
-(https://github.com/htejun/tla-mctj) is a model checker in Rust that reads
-the same `.tla` and `.cfg` files and prints TLC's verdict lines and state
-counts. It is about twice as fast as TLC on its interpreter and four times
-or more as a generated checker, and it keeps scaling past the few dozen
-workers where TLC stops, but it is young and unproven next to TLC.
+TLC, from the TLA+ tools, is the reference model checker. tla-mctj reads
+the same `.tla` and `.cfg` files, prints TLC's verdict lines and state
+counts and is several times faster, but it is young and unproven next to
+TLC. Its manual is [ref/tla-mctj](../ref/tla-mctj.md): what it refuses,
+how it differs from TLC, its options, generated checkers, memory and
+checkpoint settings, and installation.
 
 - With `$MODEL_CHECKER` set to `tla-mctj`, every cfg that tla-mctj accepts
   runs on it, and the rest run on TLC. With `tlc`, everything runs on TLC.
 - When a tla-mctj result is in doubt, rerun the instance on TLC.
-- tla-mctj refuses a cfg it can't check in full: arbitrary temporal
-  formulas, `ACTION_CONSTRAINT` and modules that TLC implements in Java,
-  such as `Graphs`. Community modules written in TLA+ load through `-lib
-  DIR`.
-- It has no `-difftrace`, `-simulate`, `-deadlock` or `-continue`. Set
-  `CHECK_DEADLOCK FALSE` in the cfg, and use TLC for a diff trace or for
-  sampling.
-- When an invariant and an action property fail at the same depth, tla-mctj
-  reports the action property and TLC the invariant.
-- The exit codes differ. tla-mctj exits 0 for a pass, 12 for every kind of
-  violation, 10 for a false `ASSUME` and 2 for an error, a failed PlusCal
-  `assert` included. TLC has a code for each kind of violation. Take the
-  result from the verdict line, not from the exit code.
+- Take the result from the verdict line, not from the exit code, because
+  the two checkers' exit codes differ.
 
 ### Running the checker
 
@@ -396,51 +346,30 @@ distinct states found so far.
 ```
 java -cp tla2tools.jar pcal.trans -nocfg <topic>.tla && rm -f <topic>.old   # keep the cfg
 java -cp tla2tools.jar tla2sany.SANY <topic>.tla                           # parse
-tla-mctj -metadir "$SCRATCH/<topic>/mc" -config <topic>.cfg <topic>.tla    # interpreter
-tla-mctj -compile -metadir "$SCRATCH/<topic>/mc" -config <topic>.cfg <topic>.tla
-tla-mctj -codegen "$SCRATCH/<topic>/gen-<cfg>" -config <cfg>.cfg <topic>.tla
+tla-mctj -metadir "$SCRATCH/<topic>/mc" -config <topic>.cfg <topic>.tla
 java -XX:+UseParallelGC -Xmx8g -cp tla2tools.jar tlc2.TLC -workers auto \
         -metadir "$SCRATCH/<topic>/tlc" -config <topic>.cfg <topic>.tla
 java ... tlc2.TLC -difftrace ... <topic>.tla                    # traces show changes only
-java ... tlc2.TLC -simulate -depth 200 ... <topic>.tla          # sampling, never a pass
+java ... tlc2.TLC -simulate -depth 200 ... <topic>.tla          # sampling
 ```
 
 Distribution packages wrap the TLA+ tools as `pcal`, `tla2sany` and `tlc`,
 which take the same arguments.
 
-- tla-mctj runs a small instance on its interpreter. A generated checker,
-  faster again and more so on many CPUs, is only for an instance the
-  interpreter doesn't finish within a few minutes, because each generated
-  checker covers one cfg of one version of the model, and its build takes
-  longer than a small instance's whole run.
-- `-compile` generates, builds and runs the checker in one step and needs
-  cargo. It caches every crate and binary under `$TLAMC_CACHE`, by default
-  `.cache/tla-mc` in the home directory. Point it at `$SCRATCH/<topic>/` so
-  that the cleanup finds them.
-- For a host without cargo, `-codegen DIR` writes the checker's crate.
-  Build it with `RUSTFLAGS="-C target-cpu=<cpu>" cargo build --release
-  --target <triple>`, naming the host's CPU and target triple, because the
-  crate builds for the local CPU by default, and `--target` keeps the build
-  scripts on the local CPU. Copy `target/<triple>/release/tlcgen-<module>`
-  over with the model. The binary takes tla-mctj's arguments and refuses a
-  `.tla` or `.cfg` other than the ones it was generated from.
-- tla-mctj uses every CPU by default (`-workers N`), and `-pin` keeps each
-  worker on one CPU. `-pin=compact` fills one NUMA node before the next,
-  `-pin=spread` deals the workers to the nodes in turn, and `-pin=llc` to
-  the last-level caches in turn. Measure the worker count and the order on
-  a new host.
-- tla-mctj's fingerprint set (`-fpmem MB`) and state queue (`-queue-mem
-  MB`) each take an eighth of the available memory by default and spill to
-  the metadir past that. `-checkpoint MIN` sets the checkpoint interval, 30
-  minutes by default, and `-recover DIR` resumes from a metadir.
+- A tla-mctj instance that its interpreter doesn't finish within a few
+  minutes runs as a generated checker, and a large one needs its worker,
+  pinning and memory options ([ref/tla-mctj](../ref/tla-mctj.md)).
 - TLC's `-deadlock` turns off deadlock checking, `-continue` keeps going
   after a violation, and `-checkpoint N` with `-recover ID` resumes a long
-  run.
+  run. "Current Versions of the TLA+ Tools" on the TLA+ home page lists its
+  options.
 
 Reading the output, the same for both checkers:
 
 - A pass ends with "Model checking completed. No error has been found."
-  and the state counts, depth and time.
+  and the state counts, depth and time. A pass in a fraction of a second,
+  or with a few hundred distinct states on a concurrency model, is a sign
+  that the model is too small or the invariant too weak.
 - A violation prints "Invariant X is violated." and the trace as `State 1`
   to `State n`, with `pc` showing where every process stands.
 - "Temporal properties were violated." names no property, and its trace is
@@ -458,9 +387,8 @@ hundreds of gigabytes.
 - Delete each run's metadir as soon as its summary line is recorded: the
   result, distinct states, depth and time, plus the last progress line for
   an aborted run.
-- Delete generated checkers, the `-codegen` crates and the `$TLAMC_CACHE`
-  directory, once the model changes, because each checker refuses every
-  other version of the model.
+- Delete tla-mctj's generated checkers and their cache once the model
+  changes ([ref/tla-mctj](../ref/tla-mctj.md)).
 - On a remote host, also delete the run's log once its result line, and
   its counterexample trace if it has one, are copied back. The host's run
   directory is empty when the batch of runs ends.
@@ -474,7 +402,8 @@ hundreds of gigabytes.
 Model-checker steps are sequentially consistent, so a pass says nothing
 about whether the C's accesses are ordered. A claim such as "the reader
 can't see the new value with the old counter", "this release pairs with
-that acquire" or "this smp_mb() is needed" is a litmus test.
+that acquire", "this smp_mb() is needed" or "a READ_ONCE() is enough here"
+is a litmus test.
 
 The kernel ships its memory model, the LKMM, in tools/memory-model, and
 herd7 runs it. Worked tests are in tools/memory-model/litmus-tests/, such
@@ -501,11 +430,7 @@ a test into a kernel module that runs it on hardware.
   https://github.com/tlaplus/tlaplus/releases. Use the stable release. The
   rolling pre-release is rebuilt from every commit. tla-mctj needs the jar
   too, for the PlusCal translator and SANY.
-- tla-mctj builds from a clone of its repository with Rust's cargo: `cargo
-  build --release --locked`. The binary keeps the name of the project it
-  forks, so install `target/release/tla-mc` as `tla-mctj`. A generated
-  checker's crate depends on the clone by path, so keep the clone at the
-  installed commit.
+- tla-mctj: [ref/tla-mctj](../ref/tla-mctj.md#installation).
 - herd7 and klitmus7 come from herdtools7, https://github.com/herd/herdtools7.
   Install them with opam as its INSTALL.md describes, or from a
   distribution package.
@@ -514,59 +439,14 @@ a test into a kernel module that runs it on hardware.
 
 kernel-tla is a public repository on git.kernel.org with TLA+ models of
 kernel code such as the spinlocks, context switch and the arm64 ASID
-allocator. Its qspinlock
-model found the liveness problem fixed by 59fb586b4a07 ("locking/qspinlock:
-Remove unbounded cmpxchg() loop from locking slowpath") and 6512276d97b1
-("locking/qspinlock: Bound spinning on pending->locked transition in
-slowpath"). Start from its ticketlock.tla, the smallest model, before
-writing a new one.
-
-### Sources
-
-- The PlusCal manual (C syntax) and "Current Versions of the TLA+ Tools",
-  which lists TLC's options, both on the TLA+ home page.
-- kernel-tla on git.kernel.org, with its README.
-- tools/memory-model/README in the kernel tree, for the LKMM and herd7.
+allocator. Its qspinlock model found the liveness problem fixed by
+59fb586b4a07 ("locking/qspinlock: Remove unbounded cmpxchg() loop from
+locking slowpath") and 6512276d97b1 ("locking/qspinlock: Bound spinning on
+pending->locked transition in slowpath"). Start from its ticketlock.tla,
+the smallest model, before writing a new one.
 
 ## Pitfalls
 - Weakening the spec until it passes: a constraint that the race doesn't
   occur, an interleaving declared acceptable, or labels coarsened until the
   race disappears. Model the mechanism the code has instead. If the code
   has none, that is the finding.
-- Vacuous properties: an invariant true by construction, the end state as
-  an invariant, or a property that restates the implementation. The
-  falsification run catches them every time.
-- Wrong abstraction level: treating model devices such as `pc` or a history
-  variable as implementation state, or modeling timing, such as a sleep, as
-  a value instead of a nondeterministic step.
-- Translator-added labels: `pcal -label` adds the minimal labeling, which
-  hides interleavings. Label a concurrency model by hand.
-- Syntax slips: `=` for `==`, `!=` for `#`, TLA+ syntax in the cfg, two
-  assignments to one variable in one step, a label inside a macro or a
-  `with`. A model with procedures fails SANY without `EXTENDS Sequences`,
-  because the translation keeps the call stack as a sequence.
-- Model values compare silently: a model value compared with anything but a
-  model value is unequal, with no warning. Typed model values, such as
-  `p_1` with the prefix `p_`, make TLC report a comparison between
-  different kinds. tla-mctj has no such check, so run a model with typed
-  model values on TLC once.
-- A pass in a fraction of a second, or with a few hundred distinct states
-  on a concurrency model, is a sign that the model is too small or the
-  invariant too weak.
-- A notification assumed instead of modeled from its consumer: a model's
-  woken loop consumed a reschedule flag at its top and then did the work,
-  so a flag raised while the work had dropped a lock stayed set and started
-  another round. `__schedule()` clears need_resched after the whole pick,
-  so the kernel loses the same flag, and the queued work waits for an
-  unrelated pick. The abstraction list said that a rescheduled CPU always
-  reaches the work, nobody checked that line against the scheduler, and a
-  reviewer found the resulting hang on the posted patchset.
-
-## Customization
-- `$FORMAL_MODEL` turns the check on for patchset review. `$MODEL_CHECKER`
-  picks the checker, `$MODEL_CHECK_HOST` where the runs go, and `$PLAN_DIR`
-  where models are stored.
-- An overlay usually holds the model-check host's details and its large-run
-  settings (NUMA pinning, TLC's fingerprint set, worker count), how
-  generated checkers are built for that host, local install paths, and a
-  local starting template.

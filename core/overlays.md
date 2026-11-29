@@ -1,8 +1,7 @@
 # Overlays
 
-- **Load when:** the user states a new rule, corrects the agent, says
-  "remember", or asks to review the overlays or flush them into this
-  repository.
+- **Load when:** the user states a rule, corrects the agent or says
+  "remember", or the overlays are reviewed, flushed or rebased.
 - **Parameters:** `$OVERLAY_DIR`, `$KAW_DIR`, `$INTEGRATED_COMMIT`,
   `$WORKTREE_ROOT`
 - **Depends on:** [core/publishing](../core/publishing.md),
@@ -15,15 +14,14 @@ back into the module.
 
 ## Always-on rules
 - Record a new rule or a correction from the user in the overlay of the
-  module that owns the action, in the same session, because a correction
-  that isn't written down gets repeated.
+  module that owns the action, in the same session
+  ([recording](#recording)).
 - Never edit a module of this repository for a lesson learned in use. It
   goes into an overlay first and reaches the module through a flush,
-  because modules are shared and a change to one needs the generic review.
+  because a change to a shared module needs the generic review.
 - After this repository is updated, rebase every overlay onto its changed
-  module: the overlay's intention keeps priority and its wording and
-  placement adapt to the new module, because the overlay records what the
-  user decided ([details](#after-an-update)).
+  module: its intention keeps priority and its wording and placement adapt
+  ([details](#after-an-update)).
 
 ## Procedure
 ### Recording
@@ -39,7 +37,10 @@ back into the module.
 5. Put every rule, new or changed, under "Pending flush": the rule in plain
    words, the user's own words when they gave them, and the date. Whether
    it is generic or the user's own is decided at the flush.
-6. Follow the rule for the rest of the session, and tell the user which
+6. A rule about writing records the style and the content the user wants,
+   not a recipe: no exact line counts, numbers of diagrams or fixed
+   sequences of sections, unless the user gave them as such.
+7. Follow the rule for the rest of the session, and tell the user which
    overlay it went to.
 
 ### Flushing
@@ -55,7 +56,9 @@ be worth a review.
    it. A rule only the user wants stays in the overlay and moves to "Local
    facts". A generic rule is written into the module that owns it in the
    worktree, following CONTRIBUTING.md: no personal details, one home per
-   rule, the template and the module's voice.
+   rule, the template and the module's voice. Items that came from
+   separate incidents but teach one lesson become one rule, and an item a
+   module already covers adds nothing.
 4. Run `tools/check-leaks` and `tools/check-modules` in the worktree, and
    read the diff for private facts the tools can't catch.
 5. Commit under the commit gate
@@ -73,8 +76,7 @@ be worth a review.
 ### After an update
 Pulling this repository can change, rename, split or remove modules that
 overlays build on. Rebase the overlays onto the new modules the way a patch
-is rebased onto a new base: each item keeps its intention, and its form
-adapts to what changed.
+is rebased onto a new base.
 1. Run `$KAW_DIR/tools/overlay-status $OVERLAY_DIR`. It reports overlays
    whose module no longer exists. Find where the content went from the
    UPGRADING.md entries and the commit log, and move each item to the
@@ -99,9 +101,7 @@ adapts to what changed.
 
 ## Reference
 - An overlay is read after its module and its intention always has
-  priority. Its "Local facts" hold what the module leaves out on purpose.
-  Its "Pending flush" holds rules on their way into the module, and rules
-  the user keeps for themselves move to "Local facts" at a flush.
+  priority.
 - A local fact never restates a module's rule. A pending rule may change
   one, and wins until it is flushed.
 - Every overlay has the two sections of the overlay template in
@@ -110,5 +110,4 @@ adapts to what changed.
   accounts and people.
 
 ## Customization
-- `$OVERLAY_DIR` sets where the overlays live.
 - An overlay can record how often the user wants a flush suggested.

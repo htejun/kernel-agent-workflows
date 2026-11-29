@@ -10,11 +10,9 @@
 - Size validation to the decision it supports: choose the coverage, the
   confidence and an effort budget before starting, because checks grown
   without a target turn into a separate project.
-- Verify a feature with the quickest adequate check. Existing tests, small
-  scripts and temporary probes are fine, because framework integration and
-  submission-ready tests are separate work that the user asks for.
-- Local test patches stay in the development branch until the user asks to
-  drop them, because the user still runs them.
+- Verify a feature with the quickest adequate check: existing tests, small
+  scripts and temporary probes. Framework integration and submission-ready
+  tests are separate work that the user asks for.
 
 ## Procedure
 1. Name the decision the validation must support and the kind of check it
@@ -51,5 +49,7 @@
 - Serious kernel failures still stop the affected run, and their logs and
   crash state must be kept. A budget never authorizes unsafe cleanup or
   data loss.
+- Local test patches stay in the development branch until the user asks to
+  drop them, because the user still runs them.
 - What may be claimed from the results follows
   [core/evidence-discipline](../core/evidence-discipline.md).

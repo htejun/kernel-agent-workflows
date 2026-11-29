@@ -329,7 +329,10 @@ def main():
     elif args[0] == '--message' and len(args) == 2:
         args[1] = os.path.abspath(args[1])
     here = os.path.dirname(os.path.realpath(__file__))
-    os.chdir(git('-C', here, 'rev-parse', '--show-toplevel').decode().strip())
+    # tools/ sits at the top of the repository. Asking git for the top fails
+    # under a hook in a linked worktree, where GIT_DIR is set and git takes
+    # the current directory as the top.
+    os.chdir(os.path.dirname(here))
     deny = load_denylist()
     if not deny:
         sys.stderr.write('check-leaks: no kaw.denylist configured, built-in patterns only\n')

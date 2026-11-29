@@ -1,9 +1,7 @@
 # VM testing
 
 - **Load when:** launching, restarting or stopping a QEMU or virtme-ng (vng)
-  VM to test a kernel, building a kernel for vng, getting fresh binaries
-  into a VM, capturing a large console dump from a VM, or testing suspend
-  and resume in a VM.
+  VM to test a kernel, or getting a new kernel and fresh binaries into one.
 - **Parameters:** `$BUILD`
 - **Depends on:** [core/waits-and-long-ops](../core/waits-and-long-ops.md),
   [review/kernel-build](../review/kernel-build.md),
@@ -11,20 +9,18 @@
   [test/machine-access](../test/machine-access.md),
   [debug/crash-debugging](../debug/crash-debugging.md)
 
-This module covers what is specific to VMs: starting QEMU and vng so that
-they survive the agent harness, and getting a new kernel and fresh binaries
-into them. Running tests on a VM as on any test machine is in
+Running tests on a VM, as on any test machine, is in
 [test/remote-testing](../test/remote-testing.md).
 
 ## Procedure
 ### Launching a QEMU VM
-1. Copy anything worth keeping from the previous run's console log
-   ([test/remote-testing](../test/remote-testing.md#console-monitoring)).
-   Then remove the console log and the monitor socket, so that nothing from
-   the previous run is mistaken for the new one.
-2. Launch QEMU in a shell call of its own and print its PID. The kernel
-   comes from the build tree with `-kernel`, the console goes to ttyS0, and
-   the monitor listens on a unix socket:
+1. Copy anything worth keeping from the previous run's console log, then
+   remove the log and the monitor socket, so that nothing from the previous
+   run is mistaken for the new one.
+2. Launch QEMU detached, in a shell call of its own that prints its PID
+   ([test/machine-access](../test/machine-access.md#detached-processes-on-the-workstation)).
+   The kernel comes from the build tree with `-kernel`, the console goes to
+   ttyS0, and the monitor listens on a unix socket:
 
    ```
    nohup qemu-system-x86_64 -nographic -kernel <tree>/arch/x86/boot/bzImage \
@@ -34,43 +30,33 @@ into them. Running tests on a VM as on any test machine is in
    echo $!
    ```
 
-   Launch it detached like this, with nohup, stdin from /dev/null and the
-   output in a file, because the harness can kill a shell's background
-   children when the call ends, and the session manager can kill a plain
-   background job minutes later. Never pipe QEMU through tee and never run
-   it as the harness's own background task. A private tmux server also
-   outlives the shell call:
-
-   ```
-   tmux -L <name> new-session -d \
-           "bash -c 'exec qemu-system-x86_64 ... </dev/null > <console log> 2>&1'"
-   ```
-
-3. In a separate shell call, about five seconds later, check that the exact
-   PID printed at launch is alive (`ps -p <pid>`). Never look it up with
-   pgrep, which can match unrelated processes. If the process is gone, read
-   the console log for the error before launching again.
-4. Poll ssh to the VM every three seconds until it answers, within the
-   deadline of [core/waits-and-long-ops](../core/waits-and-long-ops.md).
-5. Check that the VM runs the kernel just built, as the test gate of
-   [test/remote-testing](../test/remote-testing.md#before-starting-a-test-on-a-test-machine)
-   describes.
+3. In a later shell call, once QEMU has had time to fail, check that the
+   PID printed at launch is alive (`ps -p <pid>`). If it is gone, read the
+   console log for the error before launching again.
+4. Wait for ssh to the VM to answer, within the deadline of
+   [core/waits-and-long-ops](../core/waits-and-long-ops.md).
+5. Check that the VM runs the kernel just built
+   ([test/remote-testing](../test/remote-testing.md#before-starting-a-test-on-a-test-machine)).
 
 ### Booting a new kernel
 1. QEMU reads `-kernel` only when it starts, and a reboot inside the guest
    boots the old kernel again. Stop QEMU and launch it again for every new
    build. The test kernel is never installed into the VM's disk image
-   ([test/remote-testing](../test/remote-testing.md#deploying-a-test-kernel)).
+   ([test/machine-access](../test/machine-access.md#booting-a-test-kernel)).
 2. If the VM hung or crashed, dump its memory first
    ([debug/crash-debugging](../debug/crash-debugging.md#qemu-guest-memory-dumps)),
    because stopping it drops its state.
-3. Stop it with `quit` on the monitor socket, or with `kill -9 <pid>` in a
-   shell call of its own. When other QEMU or vng instances may be running,
-   stop it by its exact PID or through its monitor, never with a pattern
-   kill such as `pkill -f qemu-system`, which also matches the VMs of other
-   sessions ([one command per shell call](#one-command-per-shell-call)).
-   Check with `ps -p <pid>` that it is gone, and wait two seconds.
-4. Launch it as above.
+3. Stop it with `quit` on the monitor socket, or with `kill -9 <pid>` on
+   the exact PID printed at launch, in a shell call of its own. Never find
+   or kill a VM by a pattern, with pgrep or pkill:
+   - `pkill -f qemu-system` also matches the VMs of other sessions and the
+     shell's own command line, so it kills that shell before a launch
+     chained after it runs.
+   - `pkill -x qemu-system-x86_64` matches nothing, because the kernel cuts
+     a process name to 15 characters, and a pkill that matches nothing
+     exits nonzero and aborts the rest of an `&&` chain.
+4. Check with `ps -p <pid>` that it is gone, then launch it as above, in
+   another shell call.
 
 A VM that is already running may belong to a concurrent session, which the
 agent can't tell from one left by an earlier session. Restart without
@@ -82,16 +68,15 @@ other VM, check with the user before stopping it.
 A VM whose disk image holds a copy of the trees, with no share of the
 workstation's trees, runs the fresh kernel from `-kernel` but stale tools
 and test scripts from its disk. Before every run, sync the fresh tools,
-binaries and test scripts into the VM with rsync, in the foreground
-([test/remote-testing](../test/remote-testing.md#remote-shells)). This is
-mechanics: do it without asking.
+binaries and test scripts into the VM with rsync, in the foreground. This
+is mechanics: do it without asking.
 
 ### Testing suspend and resume
 1. Start QEMU with the monitor socket.
 2. Suspend from inside the guest by writing `mem` to /sys/power/state.
    QEMU has no monitor command that suspends a guest.
 3. Wake the guest from the host with `system_wakeup` on the monitor socket,
-   sent every five seconds while the test cycles through suspends:
+   sent periodically while the test cycles through suspends:
 
    ```
    echo system_wakeup | socat - UNIX-CONNECT:<socket>
@@ -101,8 +86,7 @@ mechanics: do it without asking.
 vng boots a kernel on a copy-on-write view of the host's root filesystem.
 When the overlay names a QEMU VM as the default for kernel test runs, use
 vng only when the task calls for it, such as a BPF verifier run, a quick
-boot probe or a reproducer for
-[debug/bug-report-triage](../debug/bug-report-triage.md).
+boot probe or a bug reproducer.
 
 1. Generate the configuration in the kernel tree with
    `vng --build --config <fragment>`. Then force the virtualization options
@@ -116,35 +100,35 @@ boot probe or a reproducer for
    ([vng output](#vng-output)).
 4. Run one vng instance at a time. Run a long one in a foreground shell
    call with a timeout that covers it, or check that a background one
-   survives its first minute.
+   survives its first minute ([vng VMs that die](#vng-vms-that-die)).
 
 ## Reference
-### One command per shell call
-- Kill a VM in one shell call and launch it in another. A `pkill` that
-  matches nothing exits nonzero and aborts the rest of an `&&` chain, and
-  `pkill -f qemu-system-x86_64` matches the shell's own command line and
-  kills that shell before the launch runs.
-- `pkill -x qemu-system-x86_64` matches nothing, because the kernel cuts a
-  process name to 15 characters.
-- Never chain QEMU steps with `; sleep N;`. Each step gets its own shell
-  call.
-
 ### Monitor socket
 - Start QEMU with `-monitor unix:<socket>,server=on,wait=off` and send a
   command with `echo '<command>' | socat - UNIX-CONNECT:<socket>`.
 - Useful commands: `info status`, `system_wakeup` to resume a suspended
-  guest, `quit`, and `dump-guest-memory` for a hung guest, which on a
-  KASAN kernel needs `-device vmcoreinfo` at launch
+  guest, `quit`, and `dump-guest-memory` for a hung guest
   ([debug/crash-debugging](../debug/crash-debugging.md#qemu-guest-memory-dumps)).
   SysRq keys and resets through the monitor are in
   [test/machine-access](../test/machine-access.md#sending-sysrq).
 
+### vmcoreinfo device
+`dump-guest-memory` on a KASAN kernel needs the guest's vmcoreinfo, which
+takes two things set up before the hang:
+- `-device vmcoreinfo` on the QEMU command line.
+- `CONFIG_FW_CFG_SYSFS` in the guest kernel, built in or loaded as a
+  module, because the guest fills the device in through the fw_cfg driver
+  when it probes (`fw_cfg_write_vmcoreinfo()` in
+  drivers/firmware/qemu_fw_cfg.c). That code is built only with
+  `CONFIG_VMCORE_INFO`, which `CONFIG_CRASH_DUMP` and `CONFIG_PROC_KCORE`
+  select.
+
 ### Large console dumps
 QEMU's emulated ttyS0 is orders of magnitude slower than a virtio console.
-A run that can print a large dump, such as
-`ftrace_dump_on_oops` with a large `trace_buf_size` or SysRq-t on many
-CPUs, needs a virtio console next to ttyS0. Otherwise the dump takes tens of
-minutes and a competing watchdog panic cuts it short.
+A run that can print a large dump, such as `ftrace_dump_on_oops` with a
+large `trace_buf_size` or SysRq-t on many CPUs, needs a virtio console next
+to ttyS0. Otherwise the dump takes tens of minutes and a competing watchdog
+panic cuts it short.
 
 - Add a virtio console that writes to a file:
 
@@ -179,8 +163,9 @@ some CPU, the microvm machine type is usually stuck calibrating the TSC
 (`tsc: Unable to calibrate against PIT`, `tsc: No reference (HPET/PMTIMER)
 available`). Run again with `--disable-microvm`, which uses the q35 machine
 type. `--verbose` shows the boot, and "Marking TSC unstable" followed by
-silence is the fingerprint. When q35 stalls too, check the kernel
-configuration ([vng kernel configuration](#vng-kernel-configuration)).
+silence is the fingerprint. When q35 stalls there too, KVM_GUEST is
+missing, which leaves the kernel without kvm-clock
+([vng kernel configuration](#vng-kernel-configuration)).
 
 ### vng kernel configuration
 `vng --build --config <fragment>` doesn't honor `=y` for the virtio options
@@ -195,10 +180,8 @@ scripts/config -e HYPERVISOR_GUEST -e PARAVIRT -e KVM_GUEST -e VIRTIO -e VIRTIO_
         -e DAX -e FUSE_DAX -e OVERLAY_FS -e NET_9P -e NET_9P_VIRTIO -e 9P_FS -e DEVTMPFS_MOUNT
 ```
 
-A stall at "Marking TSC unstable" means KVM_GUEST is missing, which leaves
-the kernel without kvm-clock. An init panic after "mounting hostfs", such as
-virtiofs reporting `tag <ROOTFS> not found`, means VIRTIO_MMIO or OVERLAY_FS
-is not built in.
+An init panic after "mounting hostfs", such as virtiofs reporting
+`tag <ROOTFS> not found`, means VIRTIO_MMIO or OVERLAY_FS is not built in.
 
 ### vng filesystem
 - `~` inside the guest is not the host home: root's home is remapped under
@@ -219,14 +202,6 @@ naming the agent harness means the harness reaped a background task. A
 second vng instance running at the same time is the other suspect: one
 coincided with the first instance's virtiofs backend dying.
 
-## Pitfalls
-- A QEMU started as a plain background job without nohup was killed by the
-  user's session manager minutes later. Use the launch pattern in step 2.
-
 ## Customization
-- The overlay holds the launch command: the wrapper script if there is one,
-  the disk image, the CPU topology, the boot options, the ssh target and
-  port, and the paths of the console log and the monitor socket.
-- The overlay records the sync commands for each tree's tools and test
-  scripts, and which VM is the default for kernel test runs.
-- `$BUILD` rebuilds a kernel after its configuration changes.
+- The overlay holds the launch command, the sync commands for each tree's
+  tools and test scripts, and which VM is the default for kernel test runs.

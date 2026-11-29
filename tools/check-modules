@@ -45,13 +45,13 @@ AREAS = [
      'Reading threads from the public archives, composing and threading mail, '
      'and writing replies.'),
     ('mailbox', 'Mailbox', True,
-     "Access to the user's own mail account: sending mail, the sent log and "
-     'reading the inbox. Opt-in.'),
+     "Access to the user's own mail account: sending mail, recording what was "
+     'sent and reading the inbox. Opt-in.'),
     ('submit', 'Submitting work', False,
      'Posting patches and patchsets, new versions, dependencies and GitHub pull '
      'requests.'),
     ('maintain', 'Maintaining a tree', False,
-     'Branch model, applying patches, git safety, merges and pull requests.'),
+     'Branch model, applying patches, merges and pull requests.'),
     ('test', 'Testing', False,
      'Machine access, test result layout, remote test machines, VMs and performance '
      'comparisons.'),
@@ -72,8 +72,8 @@ AREA_DIRS = [a[0] for a in AREAS]
 OPTIN = {a[0] for a in AREAS if a[2]}
 # areas $ROLE turns off for contributors; other modules can't depend on them
 ROLE_GATED = {'maintain'}
-SECTIONS = ['Always-on rules', '[GATE] Checklist', 'Procedure', 'Reference',
-            'Pitfalls', 'Customization']
+SECTIONS = ['Always-on rules', '[GATE] Checklist', 'Checklist', 'Procedure',
+            'Reference', 'Pitfalls', 'Customization']
 FIELDS = ['Load when', 'Parameters', 'Depends on']
 TOP_DOCS = ['README.md', 'CONTRIBUTING.md', 'INTEGRATION.md', 'UPGRADING.md',
             'TEMPLATE.md', 'profile.example.md']
@@ -94,6 +94,8 @@ DEF_RE = re.compile(r'^- `\$([A-Z][A-Z0-9_]+)`:')
 FIELD_RE = re.compile(r'^- \*\*([A-Za-z ]+):\*\* (.*)$')
 HEADING_RE = re.compile(r'^(#{1,6}) (.*)$')
 MODULE_RE = re.compile(r'^([a-z]+)/([a-z0-9]+(?:-[a-z0-9]+)*)\.md$')
+# reference material a module links to and an agent reads on demand
+REF_RE = re.compile(r'^ref/[a-z0-9]+(?:-[a-z0-9]+)*\.md$')
 SCHEME_RE = re.compile(r'^[a-z][a-z0-9+.-]*:')
 FENCE_RE = re.compile(r'(`{3,}|~{3,})')
 
@@ -280,7 +282,7 @@ def parse_list_section(path, body, kind):
     return ['\n'.join(b) for b in bullets]
 
 
-def check_gate_section(path, body):
+def check_gate_section(path, body, name):
     """Return {action: lineno} for the "### Before <action>" groups."""
     groups, in_item = {}, False
     for n, line in body:
@@ -292,13 +294,13 @@ def check_gate_section(path, body):
             if m:
                 groups[m.group(1)] = n
             else:
-                report(path, n, '[GATE] Checklist groups are "### Before <action>"')
+                report(path, n, f'{name} groups are "### Before <action>"')
         elif line.startswith('- [ ] '):
             in_item = True
             if not groups:
-                report(path, n, '[GATE] Checklist items go under a "### Before <action>" group')
+                report(path, n, f'{name} items go under a "### Before <action>" group')
         elif not (line.startswith('  ') and in_item):
-            report(path, n, '[GATE] Checklist holds "### " groups and "- [ ] " items only')
+            report(path, n, f'{name} holds "### " groups and "- [ ] " items only')
     return groups
 
 
@@ -350,10 +352,17 @@ def parse_module(doc, defined):
         if name == 'Always-on rules':
             mod['rules'] = parse_list_section(path, body, 'Always-on rules')
         elif name == '[GATE] Checklist':
-            groups = check_gate_section(path, body)
+            groups = check_gate_section(path, body, name)
+        elif name == 'Checklist':
+            check_gate_section(path, body, name)
     for action, n in groups.items():
         if not any(r.startswith(f'- [GATE] Before {action}:') for r in mod['rules']):
             report(path, n, f'needs an Always-on rule starting "[GATE] Before {action}:"')
+    for r in mod['rules']:
+        m = re.match(r'- \[GATE\] Before ([^:]+):', r)
+        if m and m.group(1) not in groups:
+            report(path, 1, f'Always-on rule "[GATE] Before {m.group(1)}:" has no '
+                   '[GATE] Checklist group')
 
     for n, line in enumerate(lines, 1):
         for tool, area, regex in TOOL_TERMS:
@@ -477,9 +486,11 @@ def check_tree(files, write, strict):
         with open(p, 'rb') as f:
             return f.read()
 
-    modules = sorted(p for p in files if MODULE_RE.match(p))
+    modules = sorted(p for p in files if MODULE_RE.match(p) and not REF_RE.match(p))
+    refs = sorted(p for p in files if REF_RE.match(p))
     for p in sorted(files):
-        if p in TOP_DOCS or p in GENERATED or p in OTHER_FILES or p.startswith('tools/'):
+        if p in TOP_DOCS or p in GENERATED or p in OTHER_FILES or p.startswith('tools/') \
+                or p in refs:
             continue
         m = MODULE_RE.match(p)
         if not m or m.group(1) not in AREA_DIRS:
@@ -493,7 +504,7 @@ def check_tree(files, write, strict):
             report(paths[1], 0, f'module name {base} is also used by {paths[0]}')
 
     docs = {}
-    for p in TOP_DOCS + GENERATED + modules:
+    for p in TOP_DOCS + GENERATED + modules + refs:
         if p in GENERATED and write:
             continue
         if p not in files:
@@ -555,6 +566,11 @@ def check_tree(files, write, strict):
             check_widths(docs[p])
     for p in modules:
         check_widths(docs[p])
+    for p in refs:
+        if not docs[p].lines or not docs[p].lines[0].startswith('# '):
+            report(p, 1, 'reference file must start with "# Title"')
+        used |= check_params(docs[p], defined)
+        check_widths(docs[p])
     for p in sorted(f for f in files if f.startswith('tools/') or f in OTHER_FILES):
         check_text(p, read(p))
     for name, n in defined.items():
@@ -589,8 +605,10 @@ def main():
         print(__doc__)
         return 2
     here = os.path.dirname(os.path.realpath(__file__))
-    top = git('-C', here, 'rev-parse', '--show-toplevel').strip()
-    os.chdir(top)
+    # tools/ sits at the top of the repository. Asking git for the top fails
+    # under a hook in a linked worktree, where GIT_DIR is set and git takes
+    # the current directory as the top.
+    os.chdir(os.path.dirname(here))
     if args == ['--index']:
         files = {p for p in git('ls-files', '-z').split('\0') if p}
         with tempfile.TemporaryDirectory() as tmp:

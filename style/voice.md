@@ -1,69 +1,42 @@
 # Prose voice
 
 - **Load when:** writing or revising any prose for the user or under the
-  user's name: a patch description, a code comment or kerneldoc, a cover
-  letter, a mail, a pull request body or comment, a plan or a doc, or a
-  reply in chat.
+  user's name, chat replies included.
 - **Parameters:** none
 - **Depends on:** [core/overlays](../core/overlays.md),
   [patches/patch-descriptions](../patches/patch-descriptions.md),
-  [patches/comments-kerneldoc](../patches/comments-kerneldoc.md),
-  [patches/cover-letters](../patches/cover-letters.md),
-  [mail/mail-replies](../mail/mail-replies.md)
+  [patches/comments-kerneldoc](../patches/comments-kerneldoc.md)
 
-An opinionated voice for every piece of prose, chat replies included. It
-applies on top of the patches/ and mail/ modules and replaces their
-conventions where the two differ. Each place that differs names the section
-it replaces.
+An opinionated voice for every piece of prose. The patches/ and mail/
+modules own the conventions of each kind of text. This preset holds only
+the taste beyond them, and wins where the two differ.
 
 ## Always-on rules
 - Say the concrete thing once, in plain subject-verb-object sentences with
-  the real actor: the conclusion, a one-line reason, stop, because a point
-  the reader has to derive or reread gets missed ([details](#sentences)).
-- Use the words a kernel comment on the subject would use, never coined
-  terms, creative verbs, vapid wrappers or nicknames for code paths,
-  because the reader has to guess what an unusual word means
-  ([details](#words)).
+  the real actor: the conclusion, a one-line reason, stop
+  ([details](#sentences)).
+- Use the code's own words and the kernel's usual ones, never coined terms,
+  creative verbs or nicknames for code paths ([details](#words)).
 - Leave out every word that doesn't change what the reader understands,
-  show-off tone included, because each one stands between the reader and
-  the point ([details](#what-to-leave-out)).
-- Name the goal, not one of many literal commands or values that reach it,
-  because the reader picks the means ([details](#what-to-leave-out)).
-- An edit the user makes to the agent's prose counts as a correction, said
-  or not, and a convention once recorded is never searched for again,
-  because otherwise the user makes the same edit again
-  ([details](#after-an-edit-or-a-critique)).
-- [GATE] Before showing prose: no paragraph runs past 8 lines, and the text
-  has the length its kind calls for, because a longer paragraph can't be
-  taken in at a glance and the reader skims past the point.
-- [GATE] Before committing a patch: the prose it adds has no semicolon
-  chains or dash joins, one space after each period, no coined terms, and
-  "block" or "wait" only for paths that sleep, because these slip into
-  drafts unnoticed and each one a reviewer finds costs another round.
+  show-off tone included ([details](#what-to-leave-out)).
+- An edit the user makes to the agent's prose is a correction to record,
+  said or not ([details](#after-an-edit-or-a-critique)).
 
-## [GATE] Checklist
+## Checklist
 ### Before showing prose
-- [ ] Every paragraph is 8 lines or fewer, commit messages and chat replies
-      included. A longer one is split at its point boundaries.
-- [ ] The length fits the kind of text ([Length](#length)).
-- [ ] A first-time reader gets through it in one pass.
+- [ ] A first-time reader gets through it in one pass. Anything that needs
+      a reread was restructured ([Sentences](#sentences)).
+- [ ] Paragraphs are short, each split or compacted at its seams, commit
+      messages and chat replies included ([Length](#length)).
 
 ### Before committing a patch
 - [ ] The description and the comments the patch adds have no semicolon
-      chains and no `--` or em-dash joins ([Mechanics](#mechanics)).
-- [ ] One space follows every period.
-- [ ] No coined term or creative word ([Words](#words)).
-- [ ] "Block" and "wait" describe only paths that sleep.
+      chains or dash joins, and one space after each period
+      ([Mechanics](#mechanics)).
+- [ ] No coined term or creative word, and "block" and "wait" only for
+      paths that sleep ([Words](#words)).
 
 ## Procedure
-### Writing a draft
-1. Write it as you would say it aloud to a colleague: the conclusion first,
-   then the one-line reason.
-2. Shorten only by dropping words, never by fusing two facts into one
-   clause.
-3. Reread it as a first-time reader and restructure anything that needs a
-   second pass. Then run the [checklist](#before-showing-prose).
-
 ### After an edit or a critique
 1. When the user edits a draft, diff the edit against the draft and name the
    pattern behind it. Record it at once, as
@@ -79,15 +52,15 @@ it replaces.
 
 ## Reference
 ### Sentences
-- State the essence once: the conclusion, the one-line reason, stop. No
-  mechanism dumps, no restating a point from another angle, and no hedges
-  such as "in practice this can't affect" or "strictly speaking". The
-  shortest true version wins.
+- Write it as you would say it aloud to a colleague. State the essence
+  once: the conclusion, the one-line reason, stop. No mechanism dumps, no
+  restating a point from another angle, and no hedges such as "in practice
+  this can't affect" or "strictly speaking". The shortest true version
+  wins.
 - Say the concrete thing with its real actor and name: the function, the
   kernel version, the event, and what follows from it. Never make the
   reader derive the point through "implies", a hidden premise, an
-  appositive stack or a pile of relative clauses. Rewrite anything that
-  needs a reread before showing it.
+  appositive stack or a pile of relative clauses.
 
   ```
   Before: A configured limit implies a kernel with the lookup fix: per-node pools, the only
@@ -112,10 +85,10 @@ it replaces.
   ```
 
 - Every clause names its actor and its action. Two facts are two sentences
-  at the two places they belong, never one compressed clause chain. A
+  at the two places they belong, never one compressed clause chain, so
+  shorten by dropping words, never by fusing two facts into one clause. A
   relative clause with no referent, such as "which the kernel grants us on
-  every CPU", says nothing. Barrier and race comments follow
-  [patches/comments-kerneldoc](../patches/comments-kerneldoc.md#where-to-say-it).
+  every CPU", says nothing.
 - Pronouns and established nouns carry the reference: "It works, but is
   clumsy." Once "the block" is established, refer back to it. More words
   must buy more clarity: "is in the CONFIG_FOO_GROUP block", not "is
@@ -129,7 +102,8 @@ it replaces.
 
 ### Fact, rule, instruction
 These replace the shape of a comment at a check in
-[patches/comments-kerneldoc](../patches/comments-kerneldoc.md#where-to-say-it).
+[patches/comments-kerneldoc](../patches/comments-kerneldoc.md#where-to-say-it),
+which owns every other rule on what a comment says and where.
 - Where a check or a write needs a comment, say what is true, what must
   stay true, and what to do, in that order: "When a CPU goes offline, its
   quota is cleared and must stay zero until the CPU comes back online.
@@ -166,16 +140,12 @@ These replace the shape of a comment at a check in
   ```
 
 ### Length
-- A paragraph tracks a topic, not a sentence: three sentences making one
-  point are one paragraph. A paragraph past 8 lines is a wall the reader
-  can't parse at a glance. Split it at every point boundary before showing
-  the draft, commit messages and chat replies included.
-- A trivial fix, such as a typo, a wrong size or a single flag, gets two or
-  three sentences. This adds a count to
-  [patches/patch-descriptions](../patches/patch-descriptions.md#by-kind-of-patch).
-- A cover letter's testing summary is three to five sentences at the
-  conclusion level. This replaces "a few sentences" in
-  [patches/cover-letters](../patches/cover-letters.md#testing-summary).
+- Paragraphs are short, in every kind of text. A paragraph tracks a topic,
+  not a sentence, so a few sentences making one point stay together, and a
+  paragraph that holds two points or can't be taken in at a glance is split
+  or compacted at its seams.
+- Length is not the metric, necessity is. Keep every necessary sentence and
+  strip every gratuitous one.
 
 ### Patch descriptions
 These add to
@@ -189,8 +159,18 @@ These add to
   the contrast. When the goal says X must not happen, the obstacle only
   needs "X can happen". Drop an abstract topic sentence that restates the
   concrete sentence after it.
-- Keep the subtle points to two or three, and announce them with a count:
-  "Two things need care."
+- Keep the subtle points few, and announce them with a count: "Two things
+  need care." A point about a replaced mechanism is compact: what used to
+  happen, the new rule, and the bound that makes it safe.
+- A claim and its single reason share a sentence joined by "as": "drop the
+  special case as a task reaching it always has a slice". A sentence
+  called too compressed gets the missing reasoning, not more sentence
+  breaks.
+- A side effect of the change gets its own paragraph after the one that
+  states the change.
+- State the outcome alone: "is refused", not "is refused instead of
+  honored". A requirement on the other side is a capability: "has to be
+  able to handle the refusal".
 - Don't restate the symptom when the cause implies it. "Re-acquires an
   already-held rq lock" is the AA deadlock, so no "lockdep reports possible
   recursive locking" after it.
@@ -222,15 +202,14 @@ These add to
   "swallow" a report, a parent doesn't "survive", a report isn't "moot",
   and a disable doesn't "keep clear of" a power transition. The report is
   suppressed, ignored or lost, the parent stays enabled, and the disable
-  doesn't run during a power transition. A creative word adds nothing, and
-  the reader has to guess which of its meanings is meant. Before showing
-  prose, replace every verb or noun that wouldn't appear in an existing
-  kernel comment on the same subject.
-- No colloquial idioms such as "shook out" or "fallout". Direct phrasing is
-  clearer.
+  doesn't run during a power transition. The reader has to guess which
+  meaning of a creative word is meant. Replace every verb or noun that
+  wouldn't appear in an existing kernel comment on the same subject.
+- No colloquial idioms such as "shook out" or "fallout".
 - Name the mechanism. No vapid wrappers: "reason about", "handle", "deal
-  with", "work with", "think about", "steer", "drive", "provide X
-  semantics". "Have the scheduler reason about idle CPUs itself" says
+  with", "work with", "think about", "steer", "drive", "flag", "provide X
+  semantics". "Sets need_resched on the idle task", not "flags the idle
+  task". "Have the scheduler reason about idle CPUs itself" says
   nothing. "Switch the scheduler's idle picker from the kernel helper to a
   bitmap scan in BPF" says what changes.
 - Choose words by context, not from a ban list: ask whether the word claims
@@ -277,14 +256,19 @@ These add to
   iterations", not "next_seq - seq diverging by millions". Variable names are
   jargon outside the code that owns them.
 - No unnecessary specificity. Name the goal, not one of many literal
-  commands: "trigger SysRq-t", not `echo t > /proc/sysrq-trigger`. Naming
-  the one knob that does the job is fine, such as `log_buf_len`, but
-  prescribing its value is not. Don't attribute a warning to one compiler
-  when gcc and clang both emit it. When a Closes: or Reported-by: link
-  carries the diagnostic, explain the change in concept terms instead of
-  quoting the flag again.
+  commands that reach it, because the reader picks the means: "trigger
+  SysRq-t", not `echo t > /proc/sysrq-trigger`. Naming the one knob that
+  does the job is fine, such as `log_buf_len`, but prescribing its value is
+  not. Don't attribute a warning to one compiler when gcc and clang both
+  emit it. When a Closes: or Reported-by: link carries the diagnostic,
+  explain the change in concept terms instead of quoting the flag again.
 
 ### What to leave out
+What a description leaves out is in
+[patches/patch-descriptions](../patches/patch-descriptions.md#what-stays-out)
+and what a comment leaves out in
+[patches/comments-kerneldoc](../patches/comments-kerneldoc.md#what-stays-out).
+Beyond those, in every kind of text:
 - Padding, which adds words without changing the claim:
   - parenthetical color words, such as "(vacuous)" or "(trivially)"
   - vague scoping qualifiers, such as "the immediate motivation" or "in
@@ -299,17 +283,13 @@ These add to
     inside the queue lock)"
   - deferred work described in detail: "X stays as is, to be resolved
     later", and nothing about how
-- Length is not the metric, necessity is. Keep every necessary sentence and
-  strip every gratuitous one.
-- Reassurance: what still works, what is unchanged or that a case is safe,
-  unless the reader would otherwise wonder. This holds in descriptions,
-  comments and replies alike. The description cases are in
-  [patches/patch-descriptions](../patches/patch-descriptions.md#what-stays-out).
+- Reassurance, in comments and replies as in descriptions: what still
+  works, what is unchanged or that a case is safe, unless the reader would
+  otherwise wonder.
 - Prose after a numbered list that repeats the list.
 - Itemizing. Name the class, such as "every mutable global", instead of
   listing its members. Itemize only when the members are surprising,
-  incomplete by design, or something the reader has to find. This holds in
-  descriptions, comments and replies alike.
+  incomplete by design, or something the reader has to find.
 - The specific where the general does. A structural justification beats
   "acceptable": "the disable path it triggers runs from irq_work anyway",
   not "deferring by a few milliseconds is acceptable". The general
@@ -341,25 +321,3 @@ These add to
   space. A character that isn't on a US keyboard is wrong.
 - One space after a period, even in files that use two.
 - Plain text, no escaping: `>100%` and `&` stay as they are.
-
-## Pitfalls
-- A commit message went out as one 12-line paragraph holding two points.
-  Split at each point boundary before showing, whatever the artifact.
-- A comment fused two facts into one clause chain and read as cryptic. Two
-  facts are two sentences, each at the place it belongs.
-- After corrections about compressed sentences, a draft split every fact
-  into its own sentence and read as choppy. Related facts may share a
-  sentence that reads naturally.
-- An agent's nickname for a code path matched a function that used the
-  same word for a different operation, and the nickname reached a
-  committed model before the user objected. Use the code's own name from
-  the first mention.
-- A description listed four kinds of state that a patch converted, when the
-  patch converted every mutable global. The class name said it all.
-
-## Customization
-- The overlay collects the words and patterns the user struck from drafts,
-  with the user's own examples, and the shorthand the user's subsystems
-  accept.
-- The 8-line paragraph limit and the sentence counts in [Length](#length)
-  are this preset's taste. An overlay can change them.

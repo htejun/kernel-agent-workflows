@@ -1,14 +1,15 @@
 # Mail reading and composing setup
 
-- **Load when:** the user has no setup for reading threads from lore or for
-  composing patch mail, asks how to set one up, or a step needs b4, lei or
-  git send-email and it is missing.
+- **Load when:** setting up b4, lei or git send-email, or a step needs one
+  of them and it is missing.
 - **Parameters:** `$IDENTITY`
 - **Depends on:** none
 
 A reference setup for the default mail modules: b4 and lei fetch from lore,
 and git send-email builds and dry-runs patch mail. Sending from the user's
-account and reading the user's own mailbox are in the opt-in mailbox/ area.
+account ([mailbox/mail-send](../mailbox/mail-send.md), set up by
+[mailbox/send-setup](../mailbox/send-setup.md)) and reading the user's own
+mailbox ([mailbox/inbox](../mailbox/inbox.md)) are opt-in.
 
 ## Procedure
 1. Install b4 and git send-email from the distribution's packages. Some
@@ -24,18 +25,9 @@ account and reading the user's own mailbox are in the opt-in mailbox/ area.
    message and its recipients. A dry run sends nothing.
 
 ## Reference
-- `b4 am <msgid>` writes an mbox of the series, ready for `git am`, with
-  the trailers from the replies added. `b4 mbox <msgid>` writes the whole
-  thread. [mail/lore-thread](../mail/lore-thread.md#procedure) shows how
-  the two are used and the lore URLs.
+- [mail/lore-thread](../mail/lore-thread.md#procedure) shows how `b4 am`
+  and `b4 mbox` are used and the lore URLs.
 - lei keeps searches of lore in local mailboxes. `lei q` runs a query: `-I
   https://lore.kernel.org/all/` searches lore, `-o <dir>` writes the
   results, and `-t` adds every message of each matching thread. `lei up
   <dir>` updates a saved search. lei-q(1) describes the query syntax.
-
-## Customization
-- A user who wants the agent to send mail enables
-  [mailbox/mail-send](../mailbox/mail-send.md), with
-  [mailbox/send-setup](../mailbox/send-setup.md) as the reference setup. A
-  user who wants it to read their own mailbox enables
-  [mailbox/inbox](../mailbox/inbox.md).

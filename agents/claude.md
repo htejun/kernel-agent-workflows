@@ -5,18 +5,16 @@
 - **Depends on:** [core/safe-operations](../core/safe-operations.md),
   [core/waits-and-long-ops](../core/waits-and-long-ops.md),
   [core/publishing](../core/publishing.md),
-  [mail/mail-compose](../mail/mail-compose.md),
   [review/patchset-review](../review/patchset-review.md),
   [test/vm-testing](../test/vm-testing.md)
 
 Quirks of the Claude Code harness that the other modules' rules depend on.
 
 ## Always-on rules
-- Read files with the Read tool whenever possible. Write content the agent
-  authors with the Edit and Write tools, never through a heredoc or shell
-  redirection, because the tools show the exact change and track the
-  file's state. Redirecting a command's own output to a file is fine.
-  `replace_all` only for a pattern verified unambiguous in that one file.
+- Write content the agent authors with the Edit and Write tools, never
+  through a heredoc or shell redirection, because the tools show the exact
+  change and track the file's state. Redirecting a command's own output to
+  a file is fine.
 
 ## Reference
 ### Shell calls
@@ -41,10 +39,9 @@ Quirks of the Claude Code harness that the other modules' rules depend on.
   An unset model inherits the parent's unless the agent type's definition
   or a configured default sub-agent model names another; then pass the
   parent's model explicitly. A fork always runs on the parent's model.
-- A sub-agent doesn't see the conversation. Give it the full context its
-  task needs: paths, the rules that apply and what to report.
-- A sub-agent's report is its own account. Check the claims a decision
-  rests on before acting on them.
+- A sub-agent doesn't see the conversation: its prompt names the paths and
+  the rules that apply. Check the claims of its report that a decision
+  rests on.
 
 ### Files and permissions
 - The harness scratchpad is a per-session directory, which
