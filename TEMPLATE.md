@@ -12,13 +12,19 @@ Copy the block below to start a module. CONTRIBUTING.md explains each part.
 One or two sentences on what the module covers, when the title doesn't say it.
 
 ## Always-on rules
-- The one-line form of a rule the agent keeps in mind on every task, with its
-  reason. Each bullet is copied into CORE.md.
-- [GATE] Before <action>: the one-line form of the checklist below.
+- A rule the agent has to know before this module is loaded, in one line.
+  Each bullet is copied into CORE.md.
+- [GATE] Before <action>: what the gate protects, in a clause
+  ([checklist](#before-action)).
 
 ## [GATE] Checklist
 ### Before <action>
-- [ ] A condition to verify before the action, every time.
+- [ ] A condition to verify before an action that can't be undone or that
+      reaches other people.
+
+## Checklist
+### Before <another action>
+- [ ] A condition to verify before any other action.
 
 ## Procedure
 1. Steps, in order.
@@ -27,11 +33,11 @@ One or two sentences on what the module covers, when the title doesn't say it.
 Facts and idioms that have no order.
 
 ## Pitfalls
-- A failure mode, how it shows, and what to do instead. Incidents are
-  anonymized.
+- A failure mode the sections above don't state, how it shows, and what to
+  do instead. Incidents are anonymized.
 
 ## Customization
-- What a profile parameter or an overlay usually changes here.
+- A non-obvious thing an overlay can change here.
 ```
 
 ## Overlay template
