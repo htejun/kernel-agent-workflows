@@ -41,9 +41,8 @@ Parameters of modules you don't enable can stay unset even when required.
 
 - `$TREES`: default none. One entry per tree the user works on: name, path,
   upstream, branch model, the lists and people to copy, and, for
-  maintainers, where its pull requests go and its for-next branch, the
-  prefix and public URL of its pull request tags, and the branch that
-  patches changing only selftests go to.
+  maintainers, where its pull requests go and its for-next branch, and the
+  prefix and public URL of its pull request tags.
 - `$TREE_STATUS`: default `$KAW_DIR/tools/kernel-tree-status`. The command
   that refreshes the mainline release state and the unsent fixes of each
   maintained tree, and writes them to `$TREE_STATE`.

@@ -29,6 +29,10 @@
       ([test merge and build](#test-merge-and-build)).
 - [ ] The tag name, the version in the tag description and the base rc
       match ([tag names and subjects](#tag-names-and-subjects)).
+- [ ] A fixes pull request changes no selftests: `git diff --stat <base>
+      <branch> -- tools/testing/selftests` prints nothing. Otherwise stop
+      and tell the user
+      ([maintain/apply-patches](../maintain/apply-patches.md#choosing-the-target-branch)).
 - [ ] The cross-check diffstat and commit list came from git, never
       written by hand.
 

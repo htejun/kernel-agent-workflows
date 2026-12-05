@@ -5,6 +5,15 @@ entry has a short heading naming the change, such as "New module
 review/checkpatch", and says what to do. To see the entries added since your
 last update, follow [Updating](INTEGRATION.md#updating).
 
+## Selftest patches never go to a fixes branch
+
+Mainline takes no selftests in a fixes pull request. maintain/apply-patches
+now sends every selftest patch to the devel branch, and the selftests that
+come with a fix follow it there after the fixes branch is merged into the
+devel branch. maintain/pull-request checks that a fixes pull request
+changes no selftests. A `$TREES` entry's selftest branch policy is no
+longer read: remove it from the profile.
+
 ## Streamlined modules and fewer always-on rules
 
 Every module was shortened: each rule is stated once, general practice and

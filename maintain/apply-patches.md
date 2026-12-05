@@ -175,8 +175,15 @@ Resolve branch names in the tree's own clone
   commit, the devel branch when only that branch has it.
 - Without a Fixes tag, the patch is development and goes to the devel
   branch.
-- A patch that changes only selftests goes to the branch the tree's
-  selftest policy in $TREES names, Fixes tag or not. Without a policy, ask.
+- A fixes branch takes no selftest changes, because mainline takes no
+  selftests in a fixes pull request. A patch that changes only selftests
+  goes to the devel branch, Fixes tag or not.
+- When selftests come with a fix, the fix goes to the fixes branch and the
+  selftest patches go to the devel branch after the fixes branch is merged
+  into it, so that the tests land on the code they test. Present that
+  back-merge with the target branches: it needs the user's instruction
+  ([core/git-safety](../core/git-safety.md#branch-structural-operations)).
+  Ask the user about a patch that carries both a fix and selftest changes.
 - When the target branch lacks a commit the patch depends on, stop and follow
   [core/git-safety](../core/git-safety.md#when-an-apply-hits-a-missing-dependency).
 
