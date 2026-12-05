@@ -88,8 +88,8 @@ writing replies.
   command for any mail, whether the agent or the user sends it.
 - [mail/mail-replies](mail/mail-replies.md): drafting any mail or public comment
   under the user's name.
-- [mail/setup](mail/setup.md): setting up b4, lei or git send-email, or a step
-  needs one of them and it is missing.
+- [mail/setup](mail/setup.md): setting up b4, lei, git send-email or the
+  headless page fetch, or a step needs one of them and it is missing.
 - [mail/thread-roots](mail/thread-roots.md): choosing what an outgoing mail
   threads under.
 
