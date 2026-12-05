@@ -2,8 +2,9 @@
 
 - **Load when:** reading the replies to a posting, or fetching a patchset
   or a thread from lore.
-- **Parameters:** `$SENT_LOG`, `$SCRATCH`
-- **Depends on:** [core/evidence-discipline](../core/evidence-discipline.md)
+- **Parameters:** `$SENT_LOG`, `$SCRATCH`, `$KAW_DIR`
+- **Depends on:** [core/evidence-discipline](../core/evidence-discipline.md),
+  [mail/setup](../mail/setup.md)
 
 ## Procedure
 1. Get the Message-ID: from $SENT_LOG for the user's own postings, and from
@@ -38,4 +39,11 @@
 - `b4 am -c` checks whether newer revisions of the series exist.
 - When a web fetch of a lore page returns a JavaScript challenge page
   instead of the content, fetch it with a headless browser that runs the
-  challenge.
+  challenge: `$KAW_DIR/tools/headless-fetch <url>`
+  ([mail/setup](../mail/setup.md#procedure)).
+- To find a thread without its Message-ID, such as an earlier fix for the
+  same bug, search lore: `lei q` when lei is set up
+  ([mail/setup](../mail/setup.md#reference)), otherwise the search page
+  `https://lore.kernel.org/all/?q=<query>`, which takes the same fetch when
+  it comes back as the challenge. Fetch it with `-m html`, because the text
+  output drops the links that hold the Message-IDs.

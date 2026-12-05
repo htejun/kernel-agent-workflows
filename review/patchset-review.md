@@ -82,6 +82,20 @@ and one reviewer also checking prose and style.
 3. When asked to review a patch and write its description, present the
    review first and wait for the user's confirmation before writing.
 
+### Reviewing someone else's posted patchset
+1. Before the reviewers start, build a tree at the patchset's base with the
+   posted patches applied, in the form the user works with patches, and
+   tell the user its path, so that the user can read along. Do it without
+   being asked. The reviewers' own worktrees don't serve, because each
+   moves between commits.
+2. Once the review is over, with the reply or the acknowledgment sent or
+   nothing to send, remove every tree still left from it without being
+   asked: the tree made for the user, any reviewer's worktree that remains
+   and their one-shot branches, with the checks and the stop conditions of
+   [maintain/apply-patches](../maintain/apply-patches.md#removing-a-one-shot-worktree).
+   A tree that holds more than the posted patches and ignored build output
+   stays, and the report says so.
+
 ### Going over review points with the user
 A list of review points from the user, the user's own or pasted from a
 reviewer or a bot, is a discussion, whether or not it says so and even when

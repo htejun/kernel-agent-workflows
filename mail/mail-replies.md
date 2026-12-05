@@ -46,6 +46,11 @@ A finished draft becomes a mail file as
   parameter, say separately when it can be changed and when a change takes
   effect, because a reader who conflates the two expects the wrong
   behavior.
+- A claim that rests on reading the code, not on a run or on its owners'
+  confirmation, carries the user's hedge, such as "AFAICS", from the first
+  draft and on the user's own code too. One hedge covers a point: a
+  paragraph that opens with it doesn't also close by saying that it comes
+  from reading.
 - Present design sketches as suggestions, leaving room for a better
   solution found while implementing.
 - Define every shorthand symbol before using it in a formula. Introduce a
@@ -97,18 +102,23 @@ A finished draft becomes a mail file as
   judgment followed by an ask.
 - End at the finding. No verdict line telling the contributor to drop the
   patch, no closing question that names their mistake, and no closing
-  paragraph that judges their work. When the user wants a review to push for
-  better quality, the inline points carry that.
+  paragraph that judges their work. A point that states a mismatch between
+  the code and its own documentation ends at the mismatch, with no closing
+  ask to fix it, because the finding is the ask. When the user wants a
+  review to push for better quality, the inline points carry that.
 - A bug found in existing code while vetting a patch is pointed out
   briefly, as a separate issue. Never fold it into the patch as a requested
   change, and propose no fix unless the user gives one.
 
 ### Stance toward other maintainers
-- A claim about code the user doesn't maintain that rests on reading, not on
-  its owners' confirmation, carries the user's hedge, such as "AFAICS". A
-  point that reaches into a field where the recipients are the experts goes
-  out as a question or a suggestion with the user's hedge about
+- A point that reaches into a field where the recipients are the experts
+  goes out as a question or a suggestion with the user's hedge about
   familiarity, from the first draft, never as a stated rule.
+- A reply that asks a co-maintainer to fix a problem in their own patch
+  ends at the ask. Unlike a
+  [review point to a contributor](#review-replies-to-contributors), it
+  suggests no mechanism, not even as one option, unless the user gave one,
+  because the author knows the code and picks the fix.
 - A judgment on someone's design opens as a question or a concern ("I
   wonder whether ..."), a wish that a mechanism go away later is a hope, and
   a suggestion nobody has argued against is put plainly ("Maybe X should
@@ -246,16 +256,18 @@ A finished draft becomes a mail file as
   policy unless asked.
 - Mark a review as AI-generated only when the user asks, which the user
   does when they haven't checked every point themselves. A review the user
-  went through goes out as the user's own.
+  went through goes out as the user's own. The mark always says both
+  things, that the review is AI-generated and that the user hasn't gone
+  over its points, whether or not the user spelled out the second.
   - On a pull request comment, open with a line such as `AI-generated
-    review. Suggestions:`, then a numbered list, one unwrapped paragraph per
-    item.
+    review, not vetted. Suggestions:`, then a numbered list, one unwrapped
+    paragraph per item.
   - In a mail reply, put a line of its own after the greeting, such as
-    `The following is an AI-generated review.`, then the usual inline-quoted
-    reply.
-  - A marked review has no first person, because its findings are not the
-    user's: "Two issues found", "neither has been reproduced", not "I
-    noticed".
+    `The following is an AI-generated review. I haven't vetted the
+    points.`, then the usual inline-quoted reply.
+  - Below the mark, a marked review has no first person, because its
+    findings are not the user's: "Two issues found", "neither has been
+    reproduced", not "I noticed".
 
 ## Customization
 - An overlay holds the user's greeting, closing and signature, and the

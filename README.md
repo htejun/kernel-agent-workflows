@@ -138,9 +138,11 @@ whenever you like.
 
 ## Requirements
 
-- The scripts in tools/ need Python 3, git and bash.
+- The scripts in tools/ need Python 3, git and bash, except headless-fetch.
 - Some modules need more tools when you enable them:
   - b4 and lei to read threads from lore
+  - node, npm, Chromium and three puppeteer packages for
+    tools/headless-fetch, when lore serves its JavaScript challenge
   - git send-email to build and dry-run patch mail
   - a sendmail-compatible tool such as msmtp to send mail from the opt-in
     mailbox/ area
