@@ -98,9 +98,10 @@ boot probe or a bug reproducer.
    kernel: `vng --run` without one boots the host's kernel.
 3. Give vng a terminal for its output and send that to a file
    ([vng output](#vng-output)).
-4. Run one vng instance at a time. Run a long one in a foreground shell
-   call with a timeout that covers it, or check that a background one
-   survives its first minute ([vng VMs that die](#vng-vms-that-die)).
+4. Run a long vng instance in a foreground shell call with a timeout that
+   covers it, or check that a background one survives its first minute
+   ([vng VMs that die](#vng-vms-that-die)). vng VMs are independent, so
+   never wait for another one, of any session, before starting one.
 
 ## Reference
 ### Monitor socket
@@ -198,9 +199,7 @@ An init panic after "mounting hostfs", such as virtiofs reporting
 When a vng VM dies with vhost noise, such as `vhost_set_vring_call failed
 22`, `Failed to set msg fds` or `set virtio-user-fs status to 7 failed`,
 read the top of the log first. `terminating on signal 15 from pid ...`
-naming the agent harness means the harness reaped a background task. A
-second vng instance running at the same time is the other suspect: one
-coincided with the first instance's virtiofs backend dying.
+naming the agent harness means the harness reaped a background task.
 
 ## Customization
 - The overlay holds the launch command, the sync commands for each tree's

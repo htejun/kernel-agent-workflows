@@ -128,6 +128,9 @@ schedulers live.
   ([code/kernel-idioms](../code/kernel-idioms.md#defensive-code-and-warns))
   is `scx_error()`.
 - Prose calls an instance of `struct scx_sched` a sched.
+- In comments and documentation, "unlocked" means that no rq lock is held.
+  It says nothing about sleeping or IRQ state, so a comment that calls a
+  context with IRQs off unlocked is not a finding.
 
 ### Merges
 The scope of the cross-side check before a merge where both sides have new
