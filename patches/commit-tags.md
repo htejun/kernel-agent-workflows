@@ -2,7 +2,7 @@
 
 - **Load when:** writing or checking a commit's tags, choosing a Fixes:
   commit, deciding on a stable Cc, or referring to a commit in prose.
-- **Parameters:** `$TREES`
+- **Parameters:** none
 - **Depends on:** [core/git-safety](../core/git-safety.md)
 
 ## Always-on rules
@@ -131,9 +131,8 @@ one to the user's own selftest patch. When applying a contributor's
 selftest patch, strip the tag with `git commit --amend` and note the drop
 in the acknowledgment
 ([mail/mail-replies](../mail/mail-replies.md#acknowledgments-of-applied-patches)).
-Which branch a selftest patch goes to is the tree's selftest policy in
-`$TREES`
-([maintain/apply-patches](../maintain/apply-patches.md#choosing-the-target-branch)).
+[maintain/apply-patches](../maintain/apply-patches.md#choosing-the-target-branch)
+says which branch a selftest patch goes to.
 
 ### Commit references
 - The form is `<sha12> ("subject")`: 12 hex digits of the ID, then the full
