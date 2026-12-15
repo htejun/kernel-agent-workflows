@@ -124,7 +124,10 @@
     [mail/mail-compose](../mail/mail-compose.md) describes, and send it
     under the gate of
     [core/publishing](../core/publishing.md#before-publishing).
-15. [Remove the one-shot worktrees](#removing-a-one-shot-worktree).
+15. When [mailbox/inbox](../mailbox/inbox.md) is enabled, retire the
+    thread from the user's mailbox as
+    [its section](../mailbox/inbox.md#retiring-an-applied-thread) describes.
+16. [Remove the one-shot worktrees](#removing-a-one-shot-worktree).
 
 ### Removing a one-shot worktree
 A worktree and local branch made under $WORKTREE_ROOT only to review, build

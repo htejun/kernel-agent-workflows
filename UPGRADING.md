@@ -5,6 +5,14 @@ entry has a short heading naming the change, such as "New module
 review/checkpatch", and says what to do. To see the entries added since your
 last update, follow [Updating](INTEGRATION.md#updating).
 
+## New parameter $RETIRE_APPLIED
+
+mailbox/inbox can remove the mail of an applied patch or patchset from
+folders of the user's mailbox once its acknowledgment is confirmed sent.
+Set `$RETIRE_APPLIED` in the profile to those folders to use it, and say
+in the inbox overlay how a message leaves a folder while the archive keeps
+it. Unset, nothing changes.
+
 ## Selftest patches never go to a fixes branch
 
 Mainline takes no selftests in a fixes pull request. maintain/apply-patches
