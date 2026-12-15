@@ -73,6 +73,12 @@ Parameters of modules you don't enable can stay unset even when required.
 - `$SENT_LOG`: default none. Recorded by
   [mailbox/mail-send](mailbox/mail-send.md) and read when posting a new
   version. A file where posted patchsets and pull requests are recorded.
+- `$RETIRE_APPLIED`: default none. Used by
+  [mailbox/inbox](mailbox/inbox.md). The folders of the user's mailbox that
+  the mail of an applied patch or patchset is removed from, by the agent
+  and without being asked, once its acknowledgment is confirmed sent: such
+  as the inbox and a folder for mail awaiting a response. The mail stays
+  in the archive. Unset turns this off.
 - `$SUBJECT_STYLE`: default `cover`. How patch subjects carry the version
   and the target. `cover` puts the version and the target tree and branch
   on the cover subject only, `[PATCHSET v2 tree/branch]`. Its patches keep

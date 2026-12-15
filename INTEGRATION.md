@@ -36,7 +36,11 @@ step needs a choice. Never guess a path, account or address.
    exists. For mail, the default reads only the public archives through b4
    and lei, and the agent hands the user mail files and commands to send.
    Ask whether to enable the opt-in mailbox/ area, for the agent to send
-   mail from the user's account and to read the user's inbox. For testing,
+   mail from the user's account and to read the user's inbox. With
+   mailbox/inbox enabled, ask whether the agent files an applied thread
+   away by itself once its acknowledgment is sent, and from which folders
+   of the user's mailbox (`$RETIRE_APPLIED`). Say that unsetting the
+   parameter turns this off again at any time. For testing,
    ask for each test machine which mechanism provides each capability
    ([test/machine-access](test/machine-access.md#adding-a-machine)), and
    record the mechanisms in `$MACHINES` and their details in the
